@@ -1,0 +1,754 @@
+/*
+ * Admin area: the console's ink-and-paper language, tuned for scanning. States differ by shape
+ * and fill (solid, outline, dashed), never by hue; collage colours stay off this surface.
+ */
+
+/* ------------------------------------------------------------------ overview */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* Live origin state: one hairline strip under the page head, read before anything else. */
+.origin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+}
+
+.originState {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.originFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0;
+}
+
+.originFacts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.originFacts dt {
+  font-size: 0.875rem;
+  color: var(--fg-3);
+}
+
+.originFacts dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.originNote {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+}
+
+/* A filled disc when the origin answers, a hollow dashed ring when it doesn't. */
+.lamp {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--fg);
+}
+
+.lamp[data-off] {
+  background: transparent;
+  border: 1.5px dashed var(--fg-2);
+}
+
+.breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.breakdown b {
+  font-weight: 500;
+  color: var(--fg-2);
+}
+
+.observability {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 24px;
+}
+
+.observability p {
+  max-width: 62ch;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--fg-2);
+}
+
+.observability strong {
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.path {
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ toolbar: filters and search */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  color: var(--fg-2);
+  white-space: nowrap;
+  transition:
+    color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    background-color 200ms var(--ease-out);
+}
+
+.filter:hover {
+  color: var(--fg);
+  border-color: var(--line-3);
+}
+
+.filter[aria-current="page"] {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+  font-weight: 500;
+}
+
+.filter .count {
+  font-size: 0.75rem;
+  color: var(--fg-3);
+}
+
+.filter[aria-current="page"] .count {
+  color: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 380px);
+}
+
+.searchField {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.searchField svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--fg-3);
+  pointer-events: none;
+}
+
+.searchField input {
+  padding-left: 36px;
+  border-radius: 999px;
+}
+
+.active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: -4px 0 16px;
+  font-size: 0.875rem;
+  color: var(--fg-2);
+}
+
+.active a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--line-3);
+  text-underline-offset: 0.2em;
+}
+
+/* ------------------------------------------------------------------ people and links in cells */
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.personText {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.personName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+a.personName,
+.personText a {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 200ms var(--ease-out);
+}
+
+a.personName:hover,
+.personText a:hover {
+  text-decoration-color: var(--line-3);
+}
+
+.personSub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: var(--bg-2);
+  object-fit: cover;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.link {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--line-3);
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 200ms var(--ease-out);
+}
+
+.link:hover {
+  text-decoration-color: var(--fg);
+}
+
+.idLink {
+  color: var(--fg-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 0.2em;
+}
+
+.idLink:hover {
+  color: var(--fg);
+}
+
+.minus {
+  color: var(--fg-2);
+}
+
+.clip {
+  display: -webkit-box;
+  max-width: 36rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ access chip */
+
+.access {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-3);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--fg);
+}
+
+.access svg {
+  flex: none;
+}
+
+.access[data-state="refused"] {
+  border-style: dashed;
+  color: var(--fg-2);
+}
+
+.access[data-state="unchecked"] {
+  border-color: var(--line);
+  color: var(--fg-3);
+}
+
+/* The exception an admin must not miss: solid paper. */
+.access[data-state="suspended"] {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+}
+
+/* ------------------------------------------------------------------ profile */
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+  font-size: 0.9375rem;
+  color: var(--fg-2);
+  transition: color 200ms var(--ease-out);
+}
+
+.back:hover {
+  color: var(--fg);
+}
+
+.profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  margin-bottom: 32px;
+}
+
+.profileText {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profileTitle {
+  font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.4rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.profileMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 0.9375rem;
+  color: var(--fg-2);
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(300px, 5fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.panelTitle {
+  margin-bottom: 14px;
+  font-size: 1.0625rem;
+  letter-spacing: -0.015em;
+}
+
+.suspendedNote {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.suspendedNote strong {
+  font-weight: 600;
+}
+
+.jobError {
+  margin-bottom: 16px;
+}
+
+/* ------------------------------------------------------------------ action panel */
+
+.actions {
+  position: sticky;
+  top: 84px; /* under the 60px console top bar */
+  display: grid;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+}
+
+.action {
+  display: grid;
+  gap: 12px;
+  padding: 20px 22px;
+  border-top: 1px solid var(--line);
+}
+
+.action:first-child {
+  border-top: 0;
+}
+
+.actionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.actionTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.actionMeta {
+  font-size: 0.875rem;
+  color: var(--fg-3);
+}
+
+.balance {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--fg-2);
+}
+
+.preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-height: 1.5em;
+  font-size: 0.9375rem;
+  color: var(--fg-2);
+}
+
+.preview strong {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.preview[data-invalid] {
+  color: var(--fg-3);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px dashed var(--line-3);
+  border-radius: 10px;
+  background: var(--bg-2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.result {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+.result::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 8px 1px 0;
+  border-radius: 50%;
+  background: var(--fg);
+}
+
+/* ------------------------------------------------------------------ generation log */
+
+.log {
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.logBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+}
+
+.log pre {
+  max-height: 520px;
+  margin: 0;
+  padding: 16px 18px 18px;
+  overflow: auto;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--fg-2);
+  scrollbar-color: #34322d transparent;
+}
+
+.logEmpty {
+  display: grid;
+  gap: 6px;
+  padding: 22px 18px;
+  font-size: 0.9375rem;
+  color: var(--fg-2);
+}
+
+.logEmpty strong {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* ------------------------------------------------------------------ timeline */
+
+.timeline td {
+  vertical-align: top;
+}
+
+.when {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--fg-3);
+  font-size: 0.875rem;
+}
+
+.event {
+  min-width: 10rem;
+  font-weight: 500;
+}
+
+.who {
+  min-width: 9rem;
+}
+
+.by {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+}
+
+.by a {
+  color: var(--fg-2);
+}
+
+.details {
+  min-width: 14rem;
+  color: var(--fg-2);
+}
+
+.details > span + span::before {
+  content: "·";
+  margin: 0 8px;
+  color: var(--fg-3);
+}
+
+.details > .by::before {
+  content: none;
+}
+
+/* Phones: each event becomes a block: event and time, then who, then details. */
+@media (max-width: 640px) {
+  .timeline thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .timeline,
+  .timeline tbody {
+    display: block;
+  }
+
+  .timeline tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .timeline tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .timeline td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .timeline .event {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .timeline .when {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    font-size: 0.8125rem;
+  }
+
+  .timeline .who {
+    grid-column: 1 / -1;
+  }
+
+  .timeline .details {
+    grid-column: 1 / -1;
+    font-size: 0.875rem;
+  }
+}
+
+/* Jobs table on phones: the owner gets its own line under the stacked job. */
+@media (max-width: 640px) {
+  .jobsTable td[data-cell="user"] {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+}
+
+/* ------------------------------------------------------------------ paging */
+
+.paging {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+/* ------------------------------------------------------------------ responsive */
+
+@media (max-width: 1180px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1080px) {
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 860px) {
+  .observability {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .originNote {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .search {
+    width: 100%;
+  }
+
+  .action {
+    padding: 18px;
+  }
+
+  .formRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

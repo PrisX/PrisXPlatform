@@ -1,0 +1,361 @@
+/*
+ * Stat cards, the credit ring and the activity bars. Data is drawn in paper tones only; collage
+ * hues stay on art panels.
+ */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+}
+
+.label {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--fg-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--fg-2);
+}
+
+.body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.figure {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 2.375rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 1.0625rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--fg-2);
+}
+
+.context {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+}
+
+.footer a:only-child {
+  margin-left: auto;
+}
+
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--fg-2);
+  transition: color 200ms var(--ease-out);
+}
+
+.footer a:hover {
+  color: var(--fg);
+}
+
+.footer a svg {
+  transition: translate 300ms var(--ease-out);
+}
+
+.footer a:hover svg {
+  translate: 2px 0;
+}
+
+/* ------------------------------------------------------------------ ring */
+
+.ring {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ringTrack,
+.ringArc {
+  fill: none;
+  stroke-width: 9;
+}
+
+.ringTrack {
+  stroke: var(--line-2);
+}
+
+.ringArc {
+  stroke: var(--fg);
+  stroke-linecap: round;
+  animation: ring-draw 1100ms var(--ease-out) both;
+}
+
+.ringText {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  line-height: 1.1;
+}
+
+.ringText b {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.ringText span {
+  font-size: 0.6875rem;
+  color: var(--fg-3);
+}
+
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--c);
+  }
+}
+
+/* ------------------------------------------------------------------ activity */
+
+.activity {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 20px 40px;
+  align-items: stretch;
+}
+
+.activityText {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.activityText .value {
+  margin-top: 4px;
+}
+
+.legend {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.swatch[data-kind="ok"],
+.bar[data-kind="ok"] {
+  background: var(--fg);
+}
+
+.swatch[data-kind="other"],
+.bar[data-kind="other"] {
+  background: color-mix(in srgb, var(--fg) 30%, var(--bg-1));
+}
+
+.chart {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+.graphic {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+  min-height: 160px;
+}
+
+.plot {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(3px, 0.8vw, 8px);
+  padding-top: 18px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+/* The top of the scale: one hairline with its count. */
+.gridline {
+  position: absolute;
+  inset: 18px 0 auto;
+  border-top: 1px dashed var(--line);
+}
+
+.gridline span {
+  position: absolute;
+  top: -18px;
+  left: 0;
+  font-size: 0.6875rem;
+  color: var(--fg-3);
+}
+
+.col {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  max-width: 28px;
+  min-height: 3px;
+  border-radius: 4px 4px 2px 2px;
+  transform-origin: bottom;
+  animation: bar-grow 700ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
+.tick {
+  display: block;
+  width: 100%;
+  max-width: 28px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.plot[data-empty] .tick {
+  background: var(--line-2);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--fg-3);
+}
+
+/* No data: a quiet line of copy over the empty baseline, never a blank box. */
+.chartEmpty {
+  position: absolute;
+  inset: 0 0 28px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--fg-2);
+}
+
+.inlineLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.inlineLink svg {
+  transition: translate 300ms var(--ease-out);
+}
+
+.inlineLink:hover svg {
+  translate: 2px 0;
+}
+
+/* Starts visible (a third of its height) so a stalled or skipped animation never hides data. */
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0.35);
+  }
+}
+
+@media (max-width: 860px) {
+  .activity {
+    grid-template-columns: 1fr;
+  }
+
+  .graphic {
+    min-height: 140px;
+  }
+}
+
+@media (max-width: 520px) {
+  .card {
+    padding: 20px;
+  }
+
+  .value {
+    font-size: 2.125rem;
+  }
+}

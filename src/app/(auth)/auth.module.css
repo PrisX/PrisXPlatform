@@ -1,0 +1,241 @@
+/*
+ * Sign-in and no-access: one card centred on ink. Its left part is a flat collage panel with a
+ * single engraved figure (the top part on narrow screens); its right part holds the content.
+ */
+
+.page {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: 40px 24px 16px;
+  isolation: isolate;
+}
+
+.paper {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  mask-image: radial-gradient(75% 70% at 50% 48%, black 35%, transparent 92%);
+}
+
+.frame {
+  align-self: center;
+  width: min(100%, 920px);
+  display: grid;
+  grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+}
+
+.art {
+  min-height: 100%;
+}
+
+/* The figure settles into place once, like a print being laid down. Visible from the first frame. */
+.art svg {
+  padding: 10% 3%;
+  animation: settle 1100ms var(--ease-out);
+}
+
+@keyframes settle {
+  from {
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
+/* The content column. */
+.card {
+  display: grid;
+  align-content: center;
+  gap: 24px;
+  padding: 48px 52px;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+  font-size: 1.125rem;
+}
+
+.brand > span:last-child {
+  color: var(--fg-2);
+  letter-spacing: -0.02em;
+}
+
+.title {
+  font-size: 2rem;
+  line-height: 1.12;
+}
+
+.notice {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+.notice strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.actions {
+  display: grid;
+  gap: 10px;
+}
+
+.actions > * {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Buttons are 48px pills here; the Discord one carries the brand mark. */
+.provider {
+  position: relative;
+  border: 0;
+  cursor: pointer;
+}
+
+.provider:disabled {
+  cursor: not-allowed;
+}
+
+.soon {
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--fg-2);
+}
+
+.ghostDisabled {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  height: auto !important;
+  min-height: 48px;
+  padding-block: 8px !important;
+  white-space: normal;
+  color: var(--fg-3);
+  border: 1px dashed var(--line-2);
+  background: transparent;
+  opacity: 1 !important;
+}
+
+.error {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--line-3);
+  background: var(--bg-2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.fine {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--fg-3);
+}
+
+.fine strong {
+  font-weight: 500;
+  color: var(--fg-2);
+}
+
+.body {
+  color: var(--fg-2);
+  line-height: 1.6;
+}
+
+.footer {
+  padding: 28px 0 14px;
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+  text-align: center;
+}
+
+.ghostButton {
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Brand marks are filled shapes at their own size and stay put on hover. */
+.actions .provider svg {
+  width: 18px;
+  height: 18px;
+  stroke: none;
+  translate: none;
+}
+
+/* Short laptop screens: tighten the card so it fits without scrolling. */
+@media (min-width: 861px) and (max-height: 840px) {
+  .page {
+    padding-top: 24px;
+  }
+
+  .card {
+    padding: 34px 44px;
+    gap: 18px;
+  }
+
+  .title {
+    font-size: 1.75rem;
+  }
+
+  .fine {
+    padding-top: 16px;
+  }
+}
+
+@media (max-width: 860px) {
+  .page {
+    padding: 20px 16px 12px;
+  }
+
+  .frame {
+    width: min(100%, 480px);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .art {
+    min-height: 0;
+    height: 184px;
+  }
+
+  .art svg {
+    padding: 16px 0;
+  }
+
+  .card {
+    padding: 32px 28px;
+  }
+}
+
+@media (max-width: 520px) {
+  .art {
+    height: 168px;
+  }
+
+  .card {
+    padding: 24px 20px 26px;
+    gap: 20px;
+  }
+
+  .title {
+    font-size: 1.625rem;
+  }
+}

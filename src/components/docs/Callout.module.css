@@ -1,0 +1,42 @@
+.callout {
+  display: flex;
+  margin: 24px 0;
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.strip {
+  flex: none;
+  width: 8px;
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
+}
+
+.callout[data-kind="warning"] .strip {
+  background: var(--saffron);
+}
+
+.body {
+  padding: 16px 20px;
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--fg-2);
+}
+
+.body > * + * {
+  margin-top: 8px;
+}
+
+.title {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.body a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-3);
+}

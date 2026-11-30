@@ -1,0 +1,15 @@
+PrisX AI Platform
+Copyright 2026 PrisX
+
+The source code in this repository is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Not covered by that license, all rights reserved:
+- the PrisX and PrisX AI names, logos and wordmarks, including src/app/icon.svg and the Wordmark
+  component (see also section 6 of the license);
+- the platform's written content: the copy in src/ (pages, docs and messages), docs/, and
+  PRODUCT.md and DESIGN.md where present.
+
+The MPR models this platform serves are not part of this repository and are not licensed here.
+
+Third-party files keep their own licenses and owners: the fonts in assets/og/ (Hanken Grotesk,
+Lora, JetBrains Mono) are under the SIL Open Font License 1.1.

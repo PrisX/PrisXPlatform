@@ -1,0 +1,387 @@
+import "server-only";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import { parseBuffer } from "music-metadata";
+import { db, schema } from "@/db";
+import type { ChartJob, ChartSpec } from "@/db/schema";
+import {
+  AUDIO_EXTENSIONS,
+  DEFAULT_LEVEL,
+  DEFAULT_MODEL,
+  DIFFICULTIES,
+  type Difficulty,
+  MAX_AUDIO_BYTES,
+  MAX_AUDIO_SECONDS,
+  MAX_CHARTS_PER_JOB,
+  MODELS,
+  RESULT_TTL_SECONDS,
+} from "./config";
+import { createChargedJob, refundJob } from "./credits";
+import { ApiError } from "./errors";
+import { newId } from "./ids";
+import { chartsKv } from "./kv";
+import { OriginNotFound, originCancel, originGet, originResult, originSubmit } from "./origin";
+import { formatUsd, jobCostCents } from "./pricing";
+
+/*
+ * Chart jobs: validate and price an upload, charge it, hand it to the origin, and keep the job row
+ * in step with the origin whenever someone looks at it. There is no background poller: a job is
+ * synced when its owner reads it (API or console). Failed and cancelled jobs are refunded in full.
+ */
+
+const TERMINAL = ["succeeded", "failed", "cancelled"] as const;
+export const isTerminal = (status: string) => (TERMINAL as readonly string[]).includes(status);
+
+// ---------------------------------------------------------------- input
+
+export type ChartRequest = {
+  userId: string;
+  apiKeyId: string | null;
+  file: File;
+  title?: string | null;
+  artist?: string | null;
+  model?: string | null;
+  rerank?: string | null;
+  /** Difficulties with optional levels; defaults to one MASTER chart. */
+  charts?: { difficulty: string; level?: number | null }[] | null;
+  seed?: number | null;
+};
+
+const MIME: Record<string, string> = {
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".flac": "audio/flac",
+  ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+};
+
+function extension(filename: string): string {
+  const dot = filename.lastIndexOf(".");
+  return dot < 0 ? "" : filename.slice(dot).toLowerCase();
+}
+
+/** Accepts "MASTER", "master", "Re:MASTER", "remaster", "re_master". */
+function normalizeDifficulty(value: string): Difficulty | null {
+  const key = value.replace(/[^a-z]/gi, "").toLowerCase();
+  return DIFFICULTIES.find((d) => d.replace(/[^a-z]/gi, "").toLowerCase() === key) ?? null;
+}
+
+export function parseCharts(input: ChartRequest["charts"]): ChartSpec[] {
+  const list = input && input.length ? input : [{ difficulty: "MASTER" }];
+  if (list.length > MAX_CHARTS_PER_JOB) {
+    throw new ApiError("invalid_request_error", `At most ${MAX_CHARTS_PER_JOB} charts per request.`);
+  }
+  const seen = new Set<string>();
+  return list.map((c) => {
+    const difficulty = normalizeDifficulty(String(c.difficulty ?? ""));
+    if (!difficulty) {
+      throw new ApiError("invalid_request_error", `charts[].difficulty must be one of ${DIFFICULTIES.join(", ")}.`);
+    }
+    if (seen.has(difficulty)) throw new ApiError("invalid_request_error", `${difficulty} is requested twice.`);
+    seen.add(difficulty);
+    const level = c.level ?? DEFAULT_LEVEL[difficulty];
+    if (typeof level !== "number" || !Number.isFinite(level) || level < 1 || level > 15) {
+      throw new ApiError("invalid_request_error", "charts[].level must be a number from 1.0 to 15.0.");
+    }
+    return { difficulty, level: Math.round(level * 10) / 10 };
+  });
+}
+
+/** Duration and tags of an upload, read in the Worker before anything is charged. */
+export async function probeAudio(file: File): Promise<{ duration: number; title?: string; artist?: string }> {
+  const ext = extension(file.name);
+  if (!(AUDIO_EXTENSIONS as readonly string[]).includes(ext)) {
+    throw new ApiError("invalid_request_error", `Audio must be one of ${AUDIO_EXTENSIONS.join(", ")}.`);
+  }
+  if (file.size > MAX_AUDIO_BYTES) {
+    throw new ApiError("request_too_large", `Audio files are limited to ${MAX_AUDIO_BYTES / 1024 / 1024} MB.`);
+  }
+  if (file.size < 1024) throw new ApiError("invalid_request_error", "The audio file is empty.");
+  let meta;
+  try {
+    meta = await parseBuffer(new Uint8Array(await file.arrayBuffer()), { mimeType: MIME[ext], size: file.size }, {
+      duration: true,
+      skipCovers: true,
+    });
+  } catch {
+    throw new ApiError("invalid_request_error", "Could not read the audio file. Is it a valid audio file?");
+  }
+  const duration = meta.format.duration;
+  if (!duration || !Number.isFinite(duration) || duration <= 0) {
+    throw new ApiError("invalid_request_error", "Could not read the length of the audio file.");
+  }
+  if (duration > MAX_AUDIO_SECONDS) {
+    throw new ApiError("invalid_request_error", `Songs are limited to ${MAX_AUDIO_SECONDS / 60} minutes.`);
+  }
+  return { duration, title: meta.common.title ?? undefined, artist: meta.common.artist ?? undefined };
+}
+
+/** Price of a request without submitting it (used by the console to show the cost first). */
+export async function quote(file: File, charts: ChartRequest["charts"]) {
+  const specs = parseCharts(charts);
+  const audio = await probeAudio(file);
+  return { ...audio, charts: specs, costCents: jobCostCents(audio.duration, specs.length) };
+}
+
+// ---------------------------------------------------------------- create
+
+export async function createJob(request: ChartRequest): Promise<ChartJob> {
+  const model = MODELS.find((m) => m.id === (request.model || DEFAULT_MODEL));
+  if (!model) throw new ApiError("invalid_request_error", `Unknown model. Available: ${MODELS.map((m) => m.id).join(", ")}.`);
+  const rerank = request.rerank || model.defaultRerank;
+  if (!(model.rerank as readonly string[]).includes(rerank)) {
+    throw new ApiError("invalid_request_error", `rerank must be one of ${model.rerank.join(", ")}.`);
+  }
+  if (request.seed != null && (!Number.isInteger(request.seed) || request.seed < 0 || request.seed > 2 ** 31 - 1)) {
+    throw new ApiError("invalid_request_error", "seed must be a non-negative integer.");
+  }
+
+  const charts = parseCharts(request.charts);
+  const audio = await probeAudio(request.file);
+  const title = (request.title?.trim() || audio.title || request.file.name.replace(/\.[^.]+$/, "")).slice(0, 200);
+  const artist = (request.artist?.trim() || audio.artist || null)?.slice(0, 200) ?? null;
+  const costCents = jobCostCents(audio.duration, charts.length);
+  const id = newId("chart");
+
+  const outcome = await createChargedJob({
+    id,
+    userId: request.userId,
+    apiKeyId: request.apiKeyId,
+    model: model.id,
+    rerank,
+    title,
+    artist,
+    filename: request.file.name.slice(0, 255),
+    audioBytes: request.file.size,
+    durationSeconds: audio.duration,
+    charts,
+    seed: request.seed ?? null,
+    costCents,
+  });
+  if (outcome === "insufficient_credits") {
+    throw new ApiError(
+      "insufficient_credits_error",
+      `This request costs $${formatUsd(costCents)} in credits, which is more than your balance.`,
+    );
+  }
+  if (outcome === "too_many_active_jobs") {
+    throw new ApiError("rate_limit_error", "You already have a chart in progress. Wait for it to finish or cancel it.");
+  }
+
+  try {
+    const origin = await originSubmit(request.file, request.file.name, {
+      platform_job_id: id,
+      model: model.id,
+      title,
+      artist,
+      charts,
+      rerank,
+      seed: request.seed ?? null,
+    });
+    const [row] = await db()
+      .update(schema.chartJob)
+      .set({ originJobId: origin.id, stage: origin.status === "queued" ? "Queued" : origin.stage ?? null })
+      .where(eq(schema.chartJob.id, id))
+      .returning();
+    return row;
+  } catch (error) {
+    const message = error instanceof ApiError ? error.message : "The chart service did not accept the job.";
+    await db()
+      .update(schema.chartJob)
+      .set({ status: "failed", error: message, finishedAt: new Date() })
+      .where(eq(schema.chartJob.id, id));
+    await refundJob(id, "Refund: the chart service did not accept the job");
+    throw error instanceof ApiError ? error : new ApiError("origin_unavailable_error", message);
+  }
+}
+
+// ---------------------------------------------------------------- sync
+
+async function finish(job: ChartJob, status: "failed" | "cancelled", error: string | null): Promise<ChartJob> {
+  const [row] = await db()
+    .update(schema.chartJob)
+    .set({ status, error, stage: null, finishedAt: new Date() })
+    .where(and(eq(schema.chartJob.id, job.id), inArray(schema.chartJob.status, ["queued", "running"])))
+    .returning();
+  // Another request already settled this job (and refunded it, if it was refundable).
+  if (!row) return (await getJobRow(job.id))!;
+  await refundJob(job.id, status === "cancelled" ? "Refund: cancelled" : "Refund: generation failed");
+  return (await getJobRow(job.id)) ?? row; // re-read so refunded_cents is current
+}
+
+/** Copies the zip to KV once. If KV is unavailable or full, downloads fall back to the origin. */
+async function storeResult(job: ChartJob): Promise<Pick<ChartJob, "resultKey" | "resultBytes">> {
+  if (!job.originJobId) return { resultKey: null, resultBytes: null };
+  const response = await originResult(job.originJobId);
+  if (!response) return { resultKey: null, resultBytes: null };
+  const bytes = await response.arrayBuffer();
+  const kv = await chartsKv();
+  if (!kv) return { resultKey: null, resultBytes: bytes.byteLength };
+  const key = `result/${job.id}.zip`;
+  try {
+    await kv.put(key, bytes, { expirationTtl: RESULT_TTL_SECONDS });
+    return { resultKey: key, resultBytes: bytes.byteLength };
+  } catch (error) {
+    console.error("KV put failed; serving from origin", error);
+    return { resultKey: null, resultBytes: bytes.byteLength };
+  }
+}
+
+/** Brings a job row up to date with the origin. Safe to call often and concurrently. */
+export async function syncJob(job: ChartJob): Promise<ChartJob> {
+  if (isTerminal(job.status)) return job;
+  if (!job.originJobId) {
+    // Charged but never handed over (the Worker died between the two steps).
+    if (Date.now() - job.createdAt.getTime() > 5 * 60_000) return finish(job, "failed", "The job was not started.");
+    return job;
+  }
+
+  let origin;
+  try {
+    origin = await originGet(job.originJobId);
+  } catch (error) {
+    if (error instanceof OriginNotFound) return finish(job, "failed", "The chart service lost this job.");
+    return job; // origin offline: report the last known state
+  }
+
+  if (origin.status === "failed") return finish(job, "failed", origin.error?.slice(0, 500) || "Generation failed.");
+  if (origin.status === "cancelled") return finish(job, "cancelled", null);
+
+  if (origin.status === "succeeded") {
+    const stored = await storeResult(job);
+    const [row] = await db()
+      .update(schema.chartJob)
+      .set({
+        status: "succeeded",
+        stage: null,
+        ...stored,
+        startedAt: job.startedAt ?? new Date(),
+        finishedAt: new Date(),
+        expiresAt: new Date(Date.now() + RESULT_TTL_SECONDS * 1000),
+      })
+      .where(and(eq(schema.chartJob.id, job.id), inArray(schema.chartJob.status, ["queued", "running"])))
+      .returning();
+    return row ?? (await getJobRow(job.id))!;
+  }
+
+  const stage =
+    origin.status === "queued"
+      ? origin.queue_position
+        ? `Queued (${origin.queue_position} ahead)`
+        : "Queued"
+      : origin.stage || "Generating";
+  if (origin.status !== job.status || stage !== job.stage) {
+    const [row] = await db()
+      .update(schema.chartJob)
+      .set({
+        status: origin.status,
+        stage,
+        startedAt: origin.status === "running" ? job.startedAt ?? new Date() : job.startedAt,
+      })
+      .where(and(eq(schema.chartJob.id, job.id), inArray(schema.chartJob.status, ["queued", "running"])))
+      .returning();
+    return row ?? job;
+  }
+  return job;
+}
+
+// ---------------------------------------------------------------- read / cancel / download
+
+async function getJobRow(id: string): Promise<ChartJob | undefined> {
+  const [row] = await db().select().from(schema.chartJob).where(eq(schema.chartJob.id, id));
+  return row;
+}
+
+/** The user's job, synced with the origin. Not-found for anyone else's id. */
+export async function getJob(userId: string, id: string): Promise<ChartJob> {
+  const row = await getJobRow(id);
+  if (!row || row.userId !== userId) throw new ApiError("not_found_error", `No chart job with id ${id}.`);
+  return syncJob(row);
+}
+
+/** Newest first. Unfinished jobs on the page are synced. `before` is a job id for paging. */
+export async function listJobs(userId: string, { limit = 20, before }: { limit?: number; before?: string } = {}) {
+  const take = Math.min(Math.max(limit, 1), 100);
+  let cursor: Date | undefined;
+  if (before) cursor = (await getJobRow(before))?.createdAt;
+  const rows = await db()
+    .select()
+    .from(schema.chartJob)
+    .where(and(eq(schema.chartJob.userId, userId), cursor ? lt(schema.chartJob.createdAt, cursor) : undefined))
+    .orderBy(desc(schema.chartJob.createdAt))
+    .limit(take + 1);
+  const page = await Promise.all(rows.slice(0, take).map((r) => (isTerminal(r.status) ? r : syncJob(r))));
+  return { data: page, hasMore: rows.length > take };
+}
+
+export async function cancelJob(userId: string, id: string): Promise<ChartJob> {
+  const job = await getJob(userId, id);
+  if (isTerminal(job.status)) return job;
+  if (job.originJobId) {
+    try {
+      const origin = await originCancel(job.originJobId);
+      if (origin.status === "succeeded") return syncJob(job); // finished first
+    } catch (error) {
+      if (!(error instanceof OriginNotFound)) throw error;
+    }
+  }
+  return finish(job, "cancelled", null);
+}
+
+/** The finished zip as a download response. */
+export async function getResult(userId: string, id: string): Promise<Response> {
+  const job = await getJob(userId, id);
+  if (job.status !== "succeeded") {
+    throw new ApiError("invalid_request_error", `The chart is ${job.status}; the result is available once it has succeeded.`);
+  }
+  if (job.expiresAt && job.expiresAt.getTime() < Date.now()) {
+    throw new ApiError("not_found_error", "This result has expired (results are kept for 7 days).");
+  }
+  const filename = `${job.title.replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "") || "chart"}-${job.id}.zip`;
+  const headers = {
+    "content-type": "application/zip",
+    "content-disposition": `attachment; filename="${filename}"`,
+  };
+  const kv = job.resultKey ? await chartsKv() : null;
+  const stored = kv && job.resultKey ? await kv.get(job.resultKey, "arrayBuffer") : null;
+  if (stored) return new Response(stored, { headers });
+  const live = job.originJobId ? await originResult(job.originJobId).catch(() => null) : null;
+  if (live?.body) return new Response(live.body, { headers });
+  throw new ApiError("origin_unavailable_error", "The result is not available right now. Try again later.");
+}
+
+// ---------------------------------------------------------------- public shape
+
+/** The job as the API returns it (also used by the console). */
+export function serializeJob(job: ChartJob, apiBase: string) {
+  return {
+    id: job.id,
+    object: "chart" as const,
+    status: job.status,
+    stage: job.stage,
+    model: job.model,
+    rerank: job.rerank,
+    title: job.title,
+    artist: job.artist,
+    filename: job.filename,
+    duration_seconds: Math.round(job.durationSeconds * 100) / 100,
+    charts: job.charts,
+    seed: job.seed,
+    cost: {
+      amount: formatUsd(job.costCents),
+      refunded: formatUsd(job.refundedCents),
+      currency: "USD",
+    },
+    error: job.error ? { message: job.error } : null,
+    result:
+      job.status === "succeeded"
+        ? {
+            url: `${apiBase}/v1/charts/${job.id}/content`,
+            bytes: job.resultBytes,
+            expires_at: job.expiresAt?.toISOString() ?? null,
+          }
+        : null,
+    created_at: job.createdAt.toISOString(),
+    started_at: job.startedAt?.toISOString() ?? null,
+    finished_at: job.finishedAt?.toISOString() ?? null,
+  };
+}

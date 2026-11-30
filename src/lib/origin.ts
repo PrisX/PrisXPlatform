@@ -1,0 +1,111 @@
+import "server-only";
+import type { ChartSpec } from "@/db/schema";
+import { ApiError } from "./errors";
+
+/** Client for the MPR origin. The contract is in docs/ORIGIN-CONTRACT.md. */
+
+export type OriginStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
+export type OriginJob = {
+  id: string;
+  status: OriginStatus;
+  stage?: string | null;
+  queue_position?: number | null;
+  error?: string | null;
+};
+export type OriginOptions = {
+  platform_job_id: string;
+  model: string;
+  title: string;
+  artist: string | null;
+  charts: ChartSpec[];
+  rerank: string;
+  seed: number | null;
+};
+
+export class OriginNotFound extends Error {}
+
+function base(): string {
+  const url = process.env.ORIGIN_URL;
+  if (!url) throw new ApiError("origin_unavailable_error", "The chart service is not configured.");
+  return url.replace(/\/+$/, "");
+}
+
+function headers(): Record<string, string> {
+  const h: Record<string, string> = { "x-origin-secret": process.env.ORIGIN_SECRET ?? "" };
+  if (process.env.CF_ACCESS_CLIENT_ID) {
+    h["CF-Access-Client-Id"] = process.env.CF_ACCESS_CLIENT_ID;
+    h["CF-Access-Client-Secret"] = process.env.CF_ACCESS_CLIENT_SECRET ?? "";
+  }
+  return h;
+}
+
+async function call(path: string, init: RequestInit = {}, timeoutMs = 15_000): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(`${base()}${path}`, {
+      ...init,
+      headers: { ...headers(), ...(init.headers as Record<string, string> | undefined) },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    throw new ApiError("origin_unavailable_error", "The chart service is offline right now. Try again later.");
+  }
+  if (response.status === 404) throw new OriginNotFound(path);
+  // Cloudflare returns 502/530 when the tunnel is down; Access returns 403 on a bad token.
+  if (response.status >= 500 || response.status === 401 || response.status === 403) {
+    throw new ApiError("origin_unavailable_error", "The chart service is offline right now. Try again later.");
+  }
+  return response;
+}
+
+export async function originHealth(): Promise<{ ok: boolean; busy: boolean; queued: number } | null> {
+  try {
+    const response = await call("/health", {}, 5_000);
+    return response.ok ? ((await response.json()) as { ok: boolean; busy: boolean; queued: number }) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function originSubmit(audio: Blob, filename: string, options: OriginOptions): Promise<OriginJob> {
+  const form = new FormData();
+  form.append("audio", audio, filename);
+  form.append("options", JSON.stringify(options));
+  const response = await call("/jobs", { method: "POST", body: form }, 120_000);
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new ApiError("invalid_request_error", `The chart service rejected the song: ${text.slice(0, 300)}`);
+  }
+  return (await response.json()) as OriginJob;
+}
+
+export async function originGet(id: string): Promise<OriginJob> {
+  const response = await call(`/jobs/${encodeURIComponent(id)}`);
+  return (await response.json()) as OriginJob;
+}
+
+export async function originCancel(id: string): Promise<OriginJob> {
+  const response = await call(`/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+  return (await response.json()) as OriginJob;
+}
+
+/** The finished zip, or null if the origin does not have it (yet). */
+export async function originResult(id: string): Promise<Response | null> {
+  const response = await call(`/jobs/${encodeURIComponent(id)}/result`, {}, 60_000);
+  return response.ok ? response : null;
+}
+
+/**
+ * The tail of the origin's generation log for a job (admin only; up to ~20 KB). Null when the
+ * origin is offline, does not know the job, or does not serve the route.
+ */
+export async function originLog(id: string): Promise<string | null> {
+  try {
+    const response = await call(`/jobs/${encodeURIComponent(id)}/log`, {}, 10_000);
+    if (!response.ok) return null;
+    const body = (await response.json()) as { log?: unknown };
+    return typeof body.log === "string" ? body.log : null;
+  } catch {
+    return null;
+  }
+}

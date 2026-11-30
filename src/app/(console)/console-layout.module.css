@@ -1,0 +1,62 @@
+.shell {
+  --side-w: 248px;
+  min-height: 100svh;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 40px clamp(20px, 4vw, 48px) 72px;
+  outline: none;
+}
+
+/* Centred, quiet: the non-commercial line, then Docs · Non-commercial notice · PrisX AI. */
+.footer {
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 24px clamp(20px, 4vw, 48px) 32px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  text-align: center;
+  color: var(--fg-3);
+}
+
+.footer p {
+  max-width: 62ch;
+}
+
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+}
+
+.footerLinks a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--fg-2);
+  transition: color 200ms var(--ease-out);
+}
+
+.footerLinks a:hover {
+  color: var(--fg);
+}
+
+@media (max-width: 860px) {
+  .main {
+    padding: 28px 16px 48px;
+  }
+
+  .footer {
+    padding: 20px 16px 28px;
+  }
+}

@@ -1,0 +1,160 @@
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* The notice: a raised card with a moss collage strip bleeding to its left edge. */
+.notice {
+  display: grid;
+  grid-template-columns: minmax(180px, 3fr) minmax(0, 9fr);
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+  scroll-margin-top: 80px;
+}
+
+.noticeArt {
+  min-height: 168px;
+}
+
+.noticeText {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  padding: 26px 28px;
+}
+
+.noticeTitle {
+  font-size: 1.375rem;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.noticeTitle span {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--fg-2);
+}
+
+.noticeText p {
+  max-width: 62ch;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--fg-2);
+}
+
+.note {
+  min-width: 12rem;
+  color: var(--fg-2);
+}
+
+.jobLink code {
+  color: var(--fg-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 0.2em;
+  transition:
+    color 200ms var(--ease-out),
+    text-decoration-color 200ms var(--ease-out);
+}
+
+.jobLink:hover code {
+  color: var(--fg);
+  text-decoration-color: var(--fg);
+}
+
+.delta {
+  font-weight: 500;
+}
+
+td[data-sign="minus"] .delta {
+  color: var(--fg-2);
+}
+
+.pricing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.rule {
+  margin-bottom: 16px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+.rules li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.example {
+  margin: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.exampleTitle {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.exampleTitle span {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  color: var(--fg-2);
+}
+
+.example strong {
+  font-weight: 600;
+}
+
+@media (max-width: 1080px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 960px) {
+  .pricing {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .stats,
+  .notice {
+    grid-template-columns: 1fr;
+  }
+
+  .noticeArt {
+    min-height: 0;
+    height: 120px;
+  }
+
+  .noticeText {
+    padding: 22px 20px;
+  }
+}

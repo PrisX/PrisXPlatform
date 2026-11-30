@@ -1,0 +1,43 @@
+{
+  "name": "prisx-platform",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "node scripts/local-tmp.mjs next dev",
+    "build": "next build",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "origin:mock": "node scripts/mock-origin.mjs",
+    "preview": "node scripts/local-tmp.mjs \"opennextjs-cloudflare build && opennextjs-cloudflare preview\"",
+    "deploy": "node scripts/deploy.mjs",
+    "cf-typegen": "node scripts/local-tmp.mjs wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "og": "node scripts/local-tmp.mjs node scripts/make-og.mjs",
+    "deploy:check": "node scripts/deploy.mjs --dry-run"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@opennextjs/cloudflare": "^1.20.19",
+    "better-auth": "^1.7.29",
+    "drizzle-orm": "^0.45.4",
+    "music-metadata": "^13.0.2",
+    "next": "^16.4.6",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "@types/node": "^20.19.43",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "dotenv": "^18.0.10",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.169.1"
+  }
+}

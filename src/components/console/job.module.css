@@ -1,0 +1,102 @@
+/* Chart job progress: status row, a three-step track, actions. */
+
+.progress {
+  display: grid;
+  gap: 16px;
+}
+
+.statusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.live {
+  font-size: 0.9375rem;
+  color: var(--fg-2);
+}
+
+.track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.track li {
+  display: grid;
+  gap: 8px;
+}
+
+.bar {
+  position: relative;
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line-2);
+  overflow: hidden;
+}
+
+.track li[data-state="done"] .bar {
+  background: var(--fg);
+}
+
+/* The current step fills slowly and repeats: activity without a made-up percentage. */
+.track li[data-state="now"] .bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--fg);
+  animation: sweep 1.8s var(--ease-out) infinite;
+}
+
+.track[data-ended] li[data-state="done"] .bar,
+.track[data-ended] li[data-state="now"] .bar {
+  background: var(--fg-3);
+}
+
+.track[data-ended] li .bar::after {
+  display: none;
+}
+
+.stepLabel {
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+}
+
+.track li[data-state="done"] .stepLabel,
+.track li[data-state="now"] .stepLabel {
+  color: var(--fg);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.actions:empty {
+  display: none;
+}
+
+@keyframes sweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 260% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track li[data-state="now"] .bar::after {
+    animation: none;
+    width: 50%;
+  }
+}

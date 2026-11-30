@@ -1,0 +1,84 @@
+/* Pills */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    color 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+
+.pill svg,
+.ext {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: translate 300ms var(--ease-out);
+}
+
+.pill:hover svg {
+  translate: 3px 0;
+}
+
+.pill:active {
+  transform: scale(0.98);
+}
+
+.pillLight {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.pillLight:hover {
+  background: color-mix(in srgb, var(--fg) 80%, white);
+}
+
+.pillDark {
+  color: var(--fg);
+  border: 1px solid var(--line-3);
+}
+
+.pillDark:hover {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  border-color: color-mix(in srgb, var(--fg) 40%, transparent);
+}
+
+.pillLg {
+  height: 48px;
+  padding: 0 24px;
+  font-size: 1rem;
+}
+
+
+/* Small pill for dense rows (tables, toolbars). */
+.pillSm {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+}
+
+.pill:disabled,
+.pill[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Card: raised ink, hairline border, 14px corners. */
+.card {
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 28px;
+}

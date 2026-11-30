@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "prisx-platform",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // One Worker serves both hosts: the console on platform.*, the public API (/v1) on api.*.
+  // Cloudflare creates the DNS records and certificates on deploy.
+  "routes": [
+    { "pattern": "platform.prisx.tech", "custom_domain": true },
+    { "pattern": "api.prisx.tech", "custom_domain": true }
+  ],
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "prisx-platform" }],
+  // Finished chart zips, kept for 7 days (free plan: 1 GB, 1,000 writes/day).
+  // Create it with `npx wrangler kv namespace create CHARTS` and paste the id here.
+  "kv_namespaces": [{ "binding": "CHARTS", "id": "010b7edcacbd4dbab3e625a42ba7ec89" }],
+  "vars": {
+    "PLATFORM_URL": "https://platform.prisx.tech",
+    "API_URL": "https://api.prisx.tech"
+    // ADMIN_DISCORD_IDS (Discord user ids allowed into /admin) is a secret: `wrangler secret put`.
+  },
+  // Workers Logs: per-request logs with CPU time and outcome (e.g. exceededCpu) in the
+  // dashboard's Observability tab. The free plan includes 200,000 log events per day.
+  "observability": { "enabled": true, "head_sampling_rate": 1 }
+  // Secrets (set with `npx wrangler secret put NAME`): DATABASE_URL, BETTER_AUTH_SECRET,
+  // DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, ORIGIN_URL, ORIGIN_SECRET, and optionally
+  // CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET when the tunnel sits behind Cloudflare Access.
+}

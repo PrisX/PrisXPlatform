@@ -1,0 +1,478 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
+import ui from "@/app/ui.module.css";
+import c from "@/components/console/console.module.css";
+import { Credits } from "@/components/console/Credits";
+import { ArrowRight, CloseIcon, UploadIcon } from "@/components/console/Icons";
+import { JobProgress } from "@/components/console/JobProgress";
+import { formatDuration } from "@/components/console/Page";
+import { errorMessage, type ChartObject } from "@/components/console/types";
+import { postForm } from "@/components/console/upload";
+import { isTerminalStatus, useChartJob } from "@/components/console/useChartJob";
+import {
+  AUDIO_EXTENSIONS,
+  DEFAULT_LEVEL,
+  DIFFICULTIES,
+  type Difficulty,
+  MAX_AUDIO_BYTES,
+  MAX_AUDIO_SECONDS,
+} from "@/lib/config";
+import styles from "./playground.module.css";
+
+type Estimate = {
+  durationSeconds: number;
+  billedSeconds: number;
+  perChartCents: number;
+  tags: { title: string | null; artist: string | null };
+};
+
+type EstimateBody = {
+  duration_seconds: number;
+  billed_seconds: number;
+  per_chart_cents: number;
+  tags: { title: string | null; artist: string | null };
+};
+
+const MB = 1024 * 1024;
+const ACCEPT = [...AUDIO_EXTENSIONS, "audio/*"].join(",");
+
+function extensionOk(name: string) {
+  const dot = name.lastIndexOf(".");
+  return dot >= 0 && (AUDIO_EXTENSIONS as readonly string[]).includes(name.slice(dot).toLowerCase());
+}
+
+function formatBytes(bytes: number) {
+  return bytes >= MB ? `${(bytes / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function initialLevels(): Record<Difficulty, { on: boolean; level: string }> {
+  return Object.fromEntries(
+    DIFFICULTIES.map((d) => [d, { on: d === "MASTER", level: String(DEFAULT_LEVEL[d]) }]),
+  ) as Record<Difficulty, { on: boolean; level: string }>;
+}
+
+export function Playground({ initialJob, balanceCents }: { initialJob: ChartObject | null; balanceCents: number }) {
+  const router = useRouter();
+  const uid = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const estimateRun = useRef(0);
+
+  const [file, setFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+
+  const [estimate, setEstimate] = useState<Estimate | null>(null);
+  const [estimating, setEstimating] = useState(false);
+
+  const [title, setTitle] = useState("");
+  const [artist, setArtist] = useState("");
+  const [charts, setCharts] = useState(initialLevels);
+  const [rerank, setRerank] = useState(false);
+  const [seed, setSeed] = useState("");
+
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const { job, setJob, pollError, cancel, cancelling, actionError } = useChartJob(initialJob);
+  const jobActive = job != null && !isTerminalStatus(job.status);
+
+  const selected = DIFFICULTIES.filter((d) => charts[d].on);
+  const costCents = estimate ? estimate.perChartCents * selected.length : null;
+  const overBalance = costCents != null && costCents > balanceCents;
+  const submitting = uploadPct != null;
+
+  // ------------------------------------------------------------ file
+
+  async function choose(next: File | null) {
+    setSubmitError(null);
+    setEstimate(null);
+    setFileError(null);
+    if (!next) {
+      setFile(null);
+      return;
+    }
+    if (!extensionOk(next.name)) {
+      setFile(null);
+      setFileError(`That file type isn't supported. Use ${AUDIO_EXTENSIONS.join(", ")}.`);
+      return;
+    }
+    if (next.size > MAX_AUDIO_BYTES) {
+      setFile(null);
+      setFileError(`That file is ${formatBytes(next.size)}. Files can be up to ${MAX_AUDIO_BYTES / MB} MB.`);
+      return;
+    }
+    setFile(next);
+
+    // Price it right away: the server reads the length, and only one chart is needed for the per-chart cost.
+    const run = ++estimateRun.current;
+    setEstimating(true);
+    const form = new FormData();
+    form.set("audio", next);
+    form.set("charts", JSON.stringify([{ difficulty: "MASTER" }]));
+    try {
+      const { status, body } = await postForm("/api/console/estimate", form);
+      if (run !== estimateRun.current) return;
+      if (status !== 200) {
+        setFileError(errorMessage(body, "Couldn't read that file. Try another one."));
+        setFile(null);
+        return;
+      }
+      const e = body as EstimateBody;
+      setEstimate({
+        durationSeconds: e.duration_seconds,
+        billedSeconds: e.billed_seconds,
+        perChartCents: e.per_chart_cents,
+        tags: e.tags,
+      });
+    } catch {
+      if (run !== estimateRun.current) return;
+      setFileError("Couldn't reach the platform to price this file. Check your connection and try again.");
+    } finally {
+      if (run === estimateRun.current) setEstimating(false);
+    }
+  }
+
+  function clearFile() {
+    estimateRun.current++;
+    setEstimating(false);
+    void choose(null);
+    if (input.current) input.current.value = "";
+  }
+
+  function onDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDragging(false);
+    if (submitting) return;
+    const dropped = e.dataTransfer.files?.[0];
+    if (dropped) void choose(dropped);
+  }
+
+  // ------------------------------------------------------------ submit
+
+  function validate(): { difficulty: Difficulty; level: number }[] | string {
+    if (!file) return "Choose a song first.";
+    if (!selected.length) return "Pick at least one difficulty.";
+    const list: { difficulty: Difficulty; level: number }[] = [];
+    for (const d of selected) {
+      const level = Number(charts[d].level);
+      if (!charts[d].level.trim() || !Number.isFinite(level) || level < 1 || level > 15) {
+        return `The ${d} level must be a number from 1.0 to 15.0.`;
+      }
+      list.push({ difficulty: d, level });
+    }
+    if (seed.trim() && !/^\d+$/.test(seed.trim())) return "The seed must be a whole number of 0 or more.";
+    return list;
+  }
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSubmitError(null);
+    const list = validate();
+    if (typeof list === "string") {
+      setSubmitError(list);
+      return;
+    }
+    const form = new FormData();
+    form.set("audio", file!);
+    form.set("charts", JSON.stringify(list));
+    if (title.trim()) form.set("title", title.trim());
+    if (artist.trim()) form.set("artist", artist.trim());
+    form.set("rerank", rerank ? "handsim2" : "none");
+    if (seed.trim()) form.set("seed", seed.trim());
+
+    setUploadPct(0);
+    try {
+      const { status, body } = await postForm("/api/console/charts", form, setUploadPct);
+      if (status !== 202) {
+        setSubmitError(errorMessage(body, `The request failed (HTTP ${status}). Try again.`));
+        return;
+      }
+      setJob(body as ChartObject);
+      router.refresh(); // the charge shows in the sidebar balance
+    } catch {
+      setSubmitError("Couldn't reach the platform. Check your connection and try again.");
+    } finally {
+      setUploadPct(null);
+    }
+  }
+
+  // ------------------------------------------------------------ render
+
+  const titlePlaceholder = estimate?.tags.title || file?.name.replace(/\.[^.]+$/, "") || "From the file's tags";
+  const artistPlaceholder = estimate?.tags.artist || "From the file's tags";
+  const disabled = submitting || jobActive;
+
+  let submitLabel = selected.length === 1 ? "Generate 1 chart" : `Generate ${selected.length} charts`;
+  if (submitting) submitLabel = uploadPct! < 1 ? `Uploading ${Math.round(uploadPct! * 100)}%` : "Starting…";
+
+  return (
+    <form className={styles.layout} onSubmit={submit} noValidate>
+      <div className={styles.main}>
+        {/* ---------------------------------------------------------------- audio */}
+        <fieldset className={styles.group} disabled={disabled}>
+          <legend className={styles.legend}>
+            Song <span>MP3, WAV, FLAC, OGG or M4A</span>
+          </legend>
+          <input
+            ref={input}
+            id={`${uid}-audio`}
+            type="file"
+            accept={ACCEPT}
+            hidden
+            onChange={(e) => void choose(e.target.files?.[0] ?? null)}
+          />
+          {file ? (
+            <div className={styles.file}>
+              <div className={styles.fileText}>
+                <span className={styles.fileName}>{file.name}</span>
+                <span className={`${c.small} ${c.faint} num`}>
+                  {formatBytes(file.size)}
+                  {estimate && ` · ${formatDuration(estimate.durationSeconds)}`}
+                  {estimating && " · Reading the length…"}
+                </span>
+              </div>
+              <button
+                type="button"
+                className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                onClick={() => input.current?.click()}
+              >
+                Replace
+              </button>
+              <button type="button" className={styles.iconButton} onClick={clearFile} aria-label="Remove the file">
+                <CloseIcon />
+              </button>
+            </div>
+          ) : (
+            <div
+              className={styles.drop}
+              data-dragging={dragging || undefined}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (!disabled) setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+            >
+              <UploadIcon size={22} />
+              <p className={styles.dropTitle}>Drop a song here</p>
+              <p className={`${c.small} ${c.faint}`}>
+                Up to {MAX_AUDIO_BYTES / MB} MB and {MAX_AUDIO_SECONDS / 60} minutes.
+              </p>
+              <button
+                type="button"
+                className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                onClick={() => input.current?.click()}
+              >
+                Choose a file
+              </button>
+            </div>
+          )}
+          {fileError && (
+            <p className={c.error} role="alert">
+              {fileError}
+            </p>
+          )}
+
+          <div className={styles.pair}>
+            <label className={styles.label}>
+              Title <span>optional</span>
+              <input
+                className="field"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={titlePlaceholder}
+                maxLength={200}
+                autoComplete="off"
+              />
+            </label>
+            <label className={styles.label}>
+              Artist <span>optional</span>
+              <input
+                className="field"
+                value={artist}
+                onChange={(e) => setArtist(e.target.value)}
+                placeholder={artistPlaceholder}
+                maxLength={200}
+                autoComplete="off"
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        {/* ---------------------------------------------------------------- charts */}
+        <fieldset className={styles.group} disabled={disabled}>
+          <legend className={styles.legend}>
+            Difficulties <span>Each one is a chart, billed for the whole song</span>
+          </legend>
+          <ul className={styles.diffs}>
+            {DIFFICULTIES.map((d) => {
+              const row = charts[d];
+              const checkId = `${uid}-${d}`;
+              return (
+                <li key={d} className={styles.diff} data-on={row.on || undefined}>
+                  <input
+                    id={checkId}
+                    type="checkbox"
+                    className={styles.check}
+                    checked={row.on}
+                    onChange={(e) => setCharts((all) => ({ ...all, [d]: { ...all[d], on: e.target.checked } }))}
+                  />
+                  <label htmlFor={checkId} className={styles.diffName}>
+                    {d}
+                  </label>
+                  <label className={styles.level}>
+                    <span>Level</span>
+                    <input
+                      className="field num"
+                      type="number"
+                      inputMode="decimal"
+                      step={0.1}
+                      min={1}
+                      max={15}
+                      value={row.level}
+                      disabled={!row.on}
+                      aria-label={`${d} level`}
+                      onChange={(e) => setCharts((all) => ({ ...all, [d]: { ...all[d], level: e.target.value } }))}
+                    />
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <p className={`${c.small} ${c.faint}`}>
+            Levels go from 1.0 to 15.0. Defaults: {DIFFICULTIES.map((d) => `${d} ${DEFAULT_LEVEL[d]}`).join(", ")}.
+          </p>
+        </fieldset>
+
+        {/* ---------------------------------------------------------------- options */}
+        <fieldset className={styles.group} disabled={disabled}>
+          <legend className={styles.legend}>Options</legend>
+          <div className={styles.switchRow}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={rerank}
+              aria-labelledby={`${uid}-rerank`}
+              aria-describedby={`${uid}-rerank-note`}
+              className={styles.switch}
+              onClick={() => setRerank((v) => !v)}
+            >
+              <span />
+            </button>
+            <div>
+              <p id={`${uid}-rerank`} className={styles.switchLabel}>
+                HandSim 2.0 reranking (experimental)
+              </p>
+              <p id={`${uid}-rerank-note`} className={`${c.small} ${c.faint}`}>
+                Reranks candidate charts with a simulation of hand movement. This version
+                hasn&apos;t been evaluated yet, so it&apos;s off by default.
+              </p>
+            </div>
+          </div>
+          <label className={`${styles.label} ${styles.seed}`}>
+            Seed <span>optional</span>
+            <input
+              className="field num"
+              inputMode="numeric"
+              value={seed}
+              onChange={(e) => setSeed(e.target.value)}
+              placeholder="Random"
+              autoComplete="off"
+            />
+          </label>
+        </fieldset>
+      </div>
+
+      {/* ---------------------------------------------------------------- summary / job */}
+      <aside className={styles.aside} aria-label="Summary">
+        {job && (
+          <section className={`${c.panel} ${styles.jobPanel}`} aria-labelledby={`${uid}-job`}>
+            <div className={styles.jobHead}>
+              <h2 id={`${uid}-job`} className={styles.asideTitle}>
+                {job.title}
+              </h2>
+              <Link href={`/charts/${job.id}`} className={c.sectionLink}>
+                Details <ArrowRight size={14} />
+              </Link>
+            </div>
+            <JobProgress
+              chart={job}
+              pollError={pollError}
+              onCancel={cancel}
+              cancelling={cancelling}
+              actionError={actionError}
+            />
+          </section>
+        )}
+
+        <section className={`${c.panel} ${styles.summary}`} aria-labelledby={`${uid}-summary`}>
+          <h2 id={`${uid}-summary`} className={styles.asideTitle}>
+            {job && !jobActive ? "Make another" : "Summary"}
+          </h2>
+
+          <dl className={styles.summaryList}>
+            <div>
+              <dt>Charts</dt>
+              <dd>{selected.length ? selected.join(", ") : "None picked"}</dd>
+            </div>
+            <div>
+              <dt>Billed length</dt>
+              <dd className="num">
+                {estimate ? `${estimate.billedSeconds} s` : estimating ? "Reading…" : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>Per chart</dt>
+              <dd>{estimate ? <Credits cents={estimate.perChartCents} word={false} /> : "—"}</dd>
+            </div>
+          </dl>
+
+          <p className={styles.cost} aria-live="polite">
+            {costCents != null ? (
+              <>
+                This will use <Credits cents={costCents} word={false} /> of your{" "}
+                <Credits cents={balanceCents} word={false} /> credits.
+              </>
+            ) : (
+              <>
+                You have <Credits cents={balanceCents} />. Choose a song to see the cost.
+              </>
+            )}
+          </p>
+          {overBalance && (
+            <p className={c.error} role="alert">
+              That&apos;s more than your balance. Pick fewer difficulties or a shorter song.
+            </p>
+          )}
+
+          {jobActive && (
+            <p className={`${c.small} ${c.muted}`}>
+              One chart job at a time. Wait for this one to finish, or cancel it.
+            </p>
+          )}
+
+          <button
+            type="submit"
+            className={`${ui.pill} ${ui.pillLight} ${ui.pillLg} ${c.btnLight} ${styles.submit}`}
+            disabled={disabled || !file || !estimate || !selected.length || overBalance}
+            aria-busy={submitting || undefined}
+          >
+            {submitLabel}
+          </button>
+
+          {submitError && (
+            <p className={c.error} role="alert">
+              {submitError}
+            </p>
+          )}
+          <p className={`${c.small} ${c.faint}`}>
+            Credits are taken when the job starts. Failed or cancelled jobs are refunded in full.
+          </p>
+        </section>
+      </aside>
+    </form>
+  );
+}

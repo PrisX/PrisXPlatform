@@ -1,0 +1,309 @@
+/*
+ * Overview: three stat cards, the activity card, recent charts, the model cards (collage art
+ * panels, like the PrisX AI site's), get started and resources.
+ */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.activity {
+  margin-top: 16px;
+}
+
+/* ------------------------------------------------------------------ model cards */
+
+.models {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.model {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+}
+
+.modelArt {
+  height: 148px;
+  border-bottom: 1px solid var(--line);
+}
+
+.modelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  padding: 18px 20px 20px;
+}
+
+.modelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.modelName {
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.modelChip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* The experimental part gets a ghost chip, so "Closed beta" reads as the stronger state. */
+.model:not([data-lead]) .modelChip {
+  background: transparent;
+  color: var(--fg-2);
+  border: 1px dashed var(--line-3);
+}
+
+.modelNote {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: auto 0 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+
+.tags li {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--bg-2);
+  font-size: 0.75rem;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+
+.modelId {
+  font-size: 0.75rem;
+  color: var(--fg-3);
+}
+
+/* ------------------------------------------------------------------ get started */
+
+.quick {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 24px 32px;
+  align-items: start;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  display: grid;
+  gap: 14px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--fg-2);
+}
+
+.steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 28px 1fr;
+}
+
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1px solid var(--line-3);
+  font-size: 0.75rem;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.steps a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--line-3);
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 200ms var(--ease-out);
+}
+
+.steps a:hover {
+  text-decoration-color: var(--fg);
+}
+
+.steps code {
+  font-size: 0.8125rem;
+  color: var(--fg);
+}
+
+/* Folded quick start for people who already use the API. */
+.fold summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  font-size: 0.9375rem;
+  color: var(--fg-2);
+  cursor: pointer;
+  list-style: none;
+  transition: color 200ms var(--ease-out);
+}
+
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold summary::after {
+  content: "+";
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.fold[open] summary::after {
+  content: "\2212";
+}
+
+.fold summary:hover {
+  color: var(--fg);
+}
+
+.fold[open] summary {
+  margin-bottom: 12px;
+}
+
+/* ------------------------------------------------------------------ resources */
+
+/* One panel cut into four cells by hairlines, rather than four floating boxes. */
+.resources {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+  overflow: hidden;
+}
+
+.resource {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 22px 22px 24px;
+  border-left: 1px solid var(--line);
+}
+
+.resource:first-child {
+  border-left: 0;
+}
+
+.resourceTitle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1rem;
+  letter-spacing: -0.015em;
+}
+
+.resourceTitle svg {
+  flex: none;
+  color: var(--fg-2);
+}
+
+.resourceBody {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+.resource > a {
+  margin-top: auto;
+}
+
+@media (max-width: 1180px) {
+  .models {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .resources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .resource:nth-child(3) {
+    border-left: 0;
+  }
+
+  .resource:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 1080px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .stats,
+  .models,
+  .resources {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .resource {
+    border-left: 0;
+  }
+
+  .resource + .resource {
+    border-top: 1px solid var(--line);
+  }
+
+  .modelArt {
+    height: 132px;
+  }
+}

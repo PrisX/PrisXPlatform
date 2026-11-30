@@ -1,0 +1,280 @@
+/* API keys: header action and dialog, the active-keys table, a quiet revoked list, usage. */
+
+.fullNote {
+  flex-basis: 100%;
+  text-align: right;
+}
+
+/* ------------------------------------------------------------------ dialog */
+
+.dialog {
+  width: min(520px, calc(100% - 32px));
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+  color: var(--fg);
+  box-shadow: 0 24px 48px -12px rgb(0 0 0 / 0.6);
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(3px);
+}
+
+.dialog[open] {
+  animation: dialog-in 220ms var(--ease-out);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+.dialogBody {
+  display: grid;
+  gap: 16px;
+  padding: 26px 26px 22px;
+}
+
+.dialogTitle {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  outline: none;
+}
+
+.dialogTitle span {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  color: var(--fg-2);
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.nameLabel {
+  display: grid;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.strong {
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.keyBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 12px 12px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.key {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--fg);
+  user-select: all;
+}
+
+/* ------------------------------------------------------------------ table */
+
+.name {
+  font-weight: 500;
+  min-width: 8rem;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--line-3);
+  font-size: 0.8125rem;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+
+.status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg-3);
+}
+
+.status[data-used] {
+  border-style: solid;
+  color: var(--fg);
+}
+
+.status[data-used]::before {
+  background: var(--fg);
+}
+
+.confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------------ empty */
+
+.empty {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+}
+
+.emptyArt {
+  min-height: 132px;
+}
+
+.emptyText {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 14px;
+  padding: 24px 28px;
+}
+
+.emptyTitle {
+  max-width: 40rem;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+}
+
+.emptyTitle span {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  color: var(--fg-2);
+}
+
+/* ------------------------------------------------------------------ revoked */
+
+.revoked {
+  margin-top: 16px;
+}
+
+.revoked summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  font-size: 0.875rem;
+  color: var(--fg-3);
+  cursor: pointer;
+  list-style: none;
+  transition: color 200ms var(--ease-out);
+}
+
+.revoked summary::-webkit-details-marker {
+  display: none;
+}
+
+.chev {
+  transition: rotate 200ms var(--ease-out);
+}
+
+.revoked[open] .chev {
+  rotate: 90deg;
+}
+
+.revoked summary:hover {
+  color: var(--fg);
+}
+
+.revoked > div {
+  margin-top: 10px;
+}
+
+.revokedTable td {
+  color: var(--fg-3);
+}
+
+.revokedTable code {
+  color: var(--fg-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--line-3);
+}
+
+/* ------------------------------------------------------------------ usage */
+
+.usage {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 20px 32px;
+  align-items: start;
+}
+
+.usageText {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.usageText code {
+  font-size: 0.8125rem;
+  color: var(--fg);
+}
+
+.usageText a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--line-3);
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 1080px) {
+  .usage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .empty {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .emptyArt {
+    min-height: 0;
+    height: 112px;
+  }
+
+  .emptyText {
+    padding: 20px;
+  }
+
+  .dialogBody {
+    padding: 22px 20px 20px;
+  }
+
+  .fullNote {
+    text-align: left;
+  }
+}
