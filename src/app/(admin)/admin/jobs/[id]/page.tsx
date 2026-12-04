@@ -14,7 +14,7 @@ import { ArrowLeft } from "@/components/console/Icons";
 import { LocalTime } from "@/components/console/LocalTime";
 import { DifficultyChips, formatDuration, Section } from "@/components/console/Page";
 import { StatusPill } from "@/components/console/StatusPill";
-import { MODELS } from "@/lib/config";
+import { MODELS, MPR22_CONTROLS } from "@/lib/config";
 import { isTerminal } from "@/lib/jobs";
 import { originLog } from "@/lib/origin";
 import { formatUsd } from "@/lib/pricing";
@@ -111,6 +111,19 @@ export default async function AdminJobPage({ params }: PageProps<"/admin/jobs/[i
             <dt>Reranking</dt>
             <dd>{RERANK_LABEL[job.rerank] ?? job.rerank}</dd>
           </div>
+          {job.controls && Object.keys(job.controls).length > 0 && (
+            <div>
+              <dt>Tuning</dt>
+              <dd>
+                {Object.entries(job.controls)
+                  .map(([k, v]) => {
+                    const label = MPR22_CONTROLS.find((x) => x.key === k)?.label ?? k;
+                    return `${label} ${v}`;
+                  })
+                  .join(" · ")}
+              </dd>
+            </div>
+          )}
           <div>
             <dt>Seed</dt>
             <dd className="num">{job.seed ?? "Random"}</dd>

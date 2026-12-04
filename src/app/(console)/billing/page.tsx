@@ -17,6 +17,7 @@ import { billedSeconds, chartCostCents, formatUsd } from "@/lib/pricing";
 import { currentUser } from "../current-user";
 import { creditSummary } from "../queries";
 import styles from "./billing.module.css";
+import { RedeemCodeBox } from "./RedeemCodeBox";
 
 export const metadata: Metadata = { title: "Credits" };
 
@@ -106,6 +107,8 @@ export default async function BillingPage() {
           }
         />
       </div>
+
+      <RedeemCodeBox />
 
       <section id="non-commercial" className={styles.notice} aria-labelledby="nc-title">
         <ArtPanel motif="eclipse" tone="moss" id="nc-art" className={styles.noticeArt} />

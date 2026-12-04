@@ -90,6 +90,52 @@
   font-weight: 600;
 }
 
+.referral {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+}
+
+.referralLabel {
+  display: grid;
+  gap: 2px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--fg-2);
+}
+
+.referralLabel strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.referralRow {
+  display: flex;
+  gap: 8px;
+}
+
+.referralInput {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.referralBtn {
+  flex: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.referralBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .actions {
   display: grid;
   gap: 10px;

@@ -199,6 +199,16 @@ export function ShieldIcon(p: IconProps) {
   );
 }
 
+/** A ticket: invite and credit codes in admin. */
+export function TicketIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M2 5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 14 5v1.5a1.5 1.5 0 0 0 0 3V11a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11V9.5a1.5 1.5 0 0 0 0-3Z" />
+      <path d="M6.5 3.75v8.5" strokeDasharray="1.5 2" />
+    </Svg>
+  );
+}
+
 /** Two people: the admin user list. */
 export function UsersIcon(p: IconProps) {
   return (

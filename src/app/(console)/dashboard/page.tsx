@@ -12,7 +12,7 @@ import { Greeting } from "@/components/console/Greeting";
 import { ArrowRight, ArrowUpRight, CodeIcon, GaugeIcon, LockIcon, PlaygroundIcon } from "@/components/console/Icons";
 import { EmptyState, PageHead, Section } from "@/components/console/Page";
 import { Ring, StatCard } from "@/components/console/Stats";
-import { DIFFICULTIES, MAX_AUDIO_SECONDS, MODELS, PRICE_CENTS_PER_AUDIO_MINUTE } from "@/lib/config";
+import { MAX_AUDIO_SECONDS, MODELS, PRICE_CENTS_PER_AUDIO_MINUTE } from "@/lib/config";
 import { listApiKeys } from "@/lib/apikeys";
 import { listJobs, serializeJob } from "@/lib/jobs";
 import { formatUsd } from "@/lib/pricing";
@@ -37,9 +37,6 @@ curl https://api.prisx.tech/v1/charts/$CHART_ID \\
 # 3. Download the zip (maidata.txt and track.mp3).
 curl -o chart.zip https://api.prisx.tech/v1/charts/$CHART_ID/content \\
   -H "x-api-key: $PRISX_API_KEY"`;
-
-/** "2.0-v2.1" → "2.0 v2.1", so the names read "MPR Sonata 2.0 v2.1". */
-const version = (v: string) => v.replace("-", " ");
 
 type ModelCard = {
   key: string;
@@ -118,34 +115,34 @@ export default async function DashboardPage() {
     {
       key: "mpr",
       name: model.name,
-      chip: "Closed beta",
-      tags: ["Audio → chart", "maimai DX", `${DIFFICULTIES.length} difficulties`],
-      note: "The pairing the API runs. Songs up to " + MAX_AUDIO_SECONDS / 60 + " minutes.",
+      chip: "Default",
+      tags: ["Audio → chart", "maimai DX", "6 tuning knobs"],
+      note: "Recommended pairing on the platform. Songs up to " + MAX_AUDIO_SECONDS / 60 + " minutes.",
       motif: "ring",
       tone: "sky",
     },
     {
       key: "aria",
-      name: `MPR Aria ${version(model.components.aria)}`,
-      tags: ["Timing"],
-      note: "Listens to the song and decides when notes happen.",
+      name: "Aria Next v3",
+      tags: ["Timing", "RoFormer vocals"],
+      note: "Listens with Mel-Band-RoFormer clean vocal separation and predicts when notes happen.",
       motif: "wave",
       tone: "lilac",
     },
     {
       key: "sonata",
-      name: `MPR Sonata ${version(model.components.sonata)}`,
-      tags: ["Notes", "Placement"],
-      note: "Decides what each note is and where on the ring it goes.",
+      name: "Embodied Sonata Next v2",
+      tags: ["Notes", "Two-hand field"],
+      note: "Writes taps, holds, slides and touch notes while tracking both hands causally at every step.",
       motif: "simai",
       tone: "coral",
     },
     {
-      key: "handsim",
-      name: `HandSim ${version(model.components.handsim)}`,
-      chip: "Experimental",
-      tags: ["Reranking", "Opt-in"],
-      note: "Reranks candidate charts. Not fully evaluated yet, so it's off by default.",
+      key: "legacy",
+      name: "MPR 2.0",
+      chip: "Legacy",
+      tags: ["Selectable", "HandSim 2.0 opt-in"],
+      note: "Previous release kept available for comparison, with optional experimental HandSim 2.0 reranking.",
       motif: "hands",
       tone: "moss",
     },

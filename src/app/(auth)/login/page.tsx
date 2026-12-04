@@ -41,15 +41,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
         <h1 className={styles.title} id="login-title">
           <span className="hl-lead">Sign in to chart a song.</span>
-          <span className="hl-rest"> MPR 2.0 turns audio into a maimai DX chart.</span>
+          <span className="hl-rest"> MPR 2.2 turns audio into a maimai DX chart.</span>
         </h1>
 
         <div className={styles.notice}>
           <strong>Closed beta</strong>
           <span>
-            Only members of the PrisX Discord server who hold the beta-tester role, and members of our partner
-            community server, can sign in. We check membership and role with Discord; we don&apos;t read your
-            messages or list your other servers.
+            Open to members of the PrisX Discord server with the beta-tester role, members of our partner
+            community server, or anyone with an invite code. We don&apos;t read your messages or list your other
+            servers.
           </span>
         </div>
 

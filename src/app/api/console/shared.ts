@@ -125,3 +125,19 @@ export function seedFrom(form: FormData): number | null {
   if (raw == null) return null;
   return /^\d+$/.test(raw) ? Number(raw) : NaN;
 }
+
+/** Optional JSON object of MPR 2.2 tuning controls. */
+export function controlsFrom(form: FormData): Record<string, unknown> | null {
+  const raw = textFrom(form, "controls");
+  if (raw == null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new ApiError("invalid_request_error", "`controls` must be valid JSON.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new ApiError("invalid_request_error", "`controls` must be a JSON object.");
+  }
+  return parsed as Record<string, unknown>;
+}

@@ -13,6 +13,7 @@ import {
   MAX_AUDIO_SECONDS,
   MAX_CHARTS_PER_JOB,
   MODELS,
+  MPR22_CONTROLS,
   RESULT_TTL_SECONDS,
 } from "./config";
 import { createChargedJob, refundJob } from "./credits";
@@ -43,6 +44,8 @@ export type ChartRequest = {
   rerank?: string | null;
   /** Difficulties with optional levels; defaults to one MASTER chart. */
   charts?: { difficulty: string; level?: number | null }[] | null;
+  /** Optional MPR 2.2 generation controls. */
+  controls?: Record<string, unknown> | null;
   seed?: number | null;
 };
 
@@ -122,6 +125,39 @@ export async function quote(file: File, charts: ChartRequest["charts"]) {
   return { ...audio, charts: specs, costCents: jobCostCents(audio.duration, specs.length) };
 }
 
+/** Validates optional MPR 2.2 tuning controls against the exact origin bounds. */
+export function parseControls(
+  modelSupportsControls: boolean,
+  input: Record<string, unknown> | null | undefined,
+): Record<string, number> | null {
+  if (input == null) return null;
+  if (typeof input !== "object" || Array.isArray(input)) {
+    throw new ApiError("invalid_request_error", "`controls` must be a JSON object.");
+  }
+  const entries = Object.entries(input);
+  if (!entries.length) return null;
+  if (!modelSupportsControls) {
+    throw new ApiError("invalid_request_error", "`controls` are only supported with mpr-2.2.");
+  }
+  const byKey = new Map<string, (typeof MPR22_CONTROLS)[number]>(MPR22_CONTROLS.map((c) => [c.key, c]));
+  const clean: Record<string, number> = {};
+  for (const [key, raw] of entries) {
+    const spec = byKey.get(key);
+    if (!spec) {
+      throw new ApiError(
+        "invalid_request_error",
+        `Unknown control "${key}". Allowed: ${MPR22_CONTROLS.map((c) => c.key).join(", ")}.`,
+      );
+    }
+    const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+    if (!Number.isFinite(n) || n < spec.min || n > spec.max) {
+      throw new ApiError("invalid_request_error", `controls.${key} must be a number from ${spec.min} to ${spec.max}.`);
+    }
+    clean[key] = Math.round(n * 10_000) / 10_000;
+  }
+  return clean;
+}
+
 // ---------------------------------------------------------------- create
 
 export async function createJob(request: ChartRequest): Promise<ChartJob> {
@@ -134,6 +170,7 @@ export async function createJob(request: ChartRequest): Promise<ChartJob> {
   if (request.seed != null && (!Number.isInteger(request.seed) || request.seed < 0 || request.seed > 2 ** 31 - 1)) {
     throw new ApiError("invalid_request_error", "seed must be a non-negative integer.");
   }
+  const controls = parseControls(model.supportsControls, request.controls);
 
   const charts = parseCharts(request.charts);
   const audio = await probeAudio(request.file);
@@ -154,6 +191,7 @@ export async function createJob(request: ChartRequest): Promise<ChartJob> {
     audioBytes: request.file.size,
     durationSeconds: audio.duration,
     charts,
+    controls,
     seed: request.seed ?? null,
     costCents,
   });
@@ -176,6 +214,7 @@ export async function createJob(request: ChartRequest): Promise<ChartJob> {
       charts,
       rerank,
       seed: request.seed ?? null,
+      ...(controls ? { controls } : {}),
     });
     const [row] = await db()
       .update(schema.chartJob)
@@ -365,6 +404,7 @@ export function serializeJob(job: ChartJob, apiBase: string) {
     filename: job.filename,
     duration_seconds: Math.round(job.durationSeconds * 100) / 100,
     charts: job.charts,
+    controls: job.controls ?? null,
     seed: job.seed,
     cost: {
       amount: formatUsd(job.costCents),

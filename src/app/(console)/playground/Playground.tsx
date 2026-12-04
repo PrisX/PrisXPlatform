@@ -14,11 +14,19 @@ import { postForm } from "@/components/console/upload";
 import { isTerminalStatus, useChartJob } from "@/components/console/useChartJob";
 import {
   AUDIO_EXTENSIONS,
+  type ChartControls,
+  type ControlKey,
   DEFAULT_LEVEL,
+  DEFAULT_MODEL,
   DIFFICULTIES,
   type Difficulty,
   MAX_AUDIO_BYTES,
   MAX_AUDIO_SECONDS,
+  MODELS,
+  type ModelId,
+  MPR22_CONTROLS,
+  MPR22_CONTROL_DEFAULTS,
+  MPR22_PRESETS,
 } from "@/lib/config";
 import styles from "./playground.module.css";
 
@@ -54,6 +62,20 @@ function initialLevels(): Record<Difficulty, { on: boolean; level: string }> {
   ) as Record<Difficulty, { on: boolean; level: string }>;
 }
 
+function controlsEqual(a: ChartControls, b: ChartControls): boolean {
+  return MPR22_CONTROLS.every((ctrl) => Math.abs(a[ctrl.key] - b[ctrl.key]) < 1e-6);
+}
+
+function matchPreset(controls: ChartControls) {
+  return MPR22_PRESETS.find((p) => controlsEqual(controls, p.values)) ?? null;
+}
+
+function formatKnob(key: ControlKey, val: number): string {
+  const fixed = val.toFixed(2);
+  if (key === "fine_subdivision_bias" && val > 0) return `+${fixed}`;
+  return fixed;
+}
+
 export function Playground({ initialJob, balanceCents }: { initialJob: ChartObject | null; balanceCents: number }) {
   const router = useRouter();
   const uid = useId();
@@ -69,6 +91,9 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
 
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
+  const [model, setModel] = useState<ModelId>(DEFAULT_MODEL);
+  const [controls, setControls] = useState<ChartControls>({ ...MPR22_CONTROL_DEFAULTS });
+  const [showKnobs, setShowKnobs] = useState(false);
   const [charts, setCharts] = useState(initialLevels);
   const [rerank, setRerank] = useState(false);
   const [seed, setSeed] = useState("");
@@ -78,6 +103,11 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
 
   const { job, setJob, pollError, cancel, cancelling, actionError } = useChartJob(initialJob);
   const jobActive = job != null && !isTerminalStatus(job.status);
+
+  const activeModel = MODELS.find((m) => m.id === model) ?? MODELS[0];
+  const supportsRerank = (activeModel.rerank as readonly string[]).includes("handsim2");
+  const activePreset = matchPreset(controls);
+  const isDefaultControls = controlsEqual(controls, MPR22_CONTROL_DEFAULTS);
 
   const selected = DIFFICULTIES.filter((d) => charts[d].on);
   const costCents = estimate ? estimate.perChartCents * selected.length : null;
@@ -178,9 +208,13 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
     const form = new FormData();
     form.set("audio", file!);
     form.set("charts", JSON.stringify(list));
+    form.set("model", model);
     if (title.trim()) form.set("title", title.trim());
     if (artist.trim()) form.set("artist", artist.trim());
-    form.set("rerank", rerank ? "handsim2" : "none");
+    form.set("rerank", supportsRerank && rerank ? "handsim2" : "none");
+    if (activeModel.supportsControls && !isDefaultControls) {
+      form.set("controls", JSON.stringify(controls));
+    }
     if (seed.trim()) form.set("seed", seed.trim());
 
     setUploadPct(0);
@@ -347,31 +381,159 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
           </p>
         </fieldset>
 
+        {/* ---------------------------------------------------------------- model & tuning */}
+        <fieldset className={styles.group} disabled={disabled}>
+          <legend className={styles.legend}>
+            Model <span>MPR 2.2 is the recommended default; MPR 2.0 stays available to compare</span>
+          </legend>
+          <div className={styles.models} role="radiogroup" aria-label="Model">
+            {MODELS.map((m) => {
+              const on = m.id === model;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={styles.modelCard}
+                  data-on={on || undefined}
+                  onClick={() => setModel(m.id)}
+                >
+                  <div className={styles.modelHead}>
+                    <span className={styles.modelName}>{m.name}</span>
+                    <span className={styles.modelBadge} data-primary={m.id === DEFAULT_MODEL || undefined}>
+                      {m.badge}
+                    </span>
+                  </div>
+                  <p className={styles.modelDesc}>{m.description}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          {activeModel.supportsControls && (
+            <div className={styles.tuning}>
+              <div className={styles.tuningHead}>
+                <div>
+                  <p className={styles.tuningTitle}>Chart tuning</p>
+                  <p className={`${c.small} ${c.faint}`}>
+                    {activePreset
+                      ? activePreset.note
+                      : "Custom tuning — adjust any slider below or return to Recommended."}
+                  </p>
+                </div>
+                {!isDefaultControls && (
+                  <button
+                    type="button"
+                    className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                    onClick={() => setControls({ ...MPR22_CONTROL_DEFAULTS })}
+                  >
+                    Reset to recommended
+                  </button>
+                )}
+              </div>
+
+              <div className={styles.presets} role="group" aria-label="Tuning presets">
+                {MPR22_PRESETS.map((preset) => {
+                  const on = activePreset?.id === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={styles.preset}
+                      aria-pressed={on}
+                      data-on={on || undefined}
+                      onClick={() => setControls({ ...preset.values })}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                className={styles.knobsToggle}
+                aria-expanded={showKnobs}
+                onClick={() => setShowKnobs((v) => !v)}
+              >
+                <span>{showKnobs ? "Hide individual knobs" : "Fine-tune individual knobs (6)"}</span>
+                <span className={`${c.small} ${c.faint}`}>
+                  {activePreset ? activePreset.label : "Custom"}
+                </span>
+              </button>
+
+              {showKnobs && (
+                <div className={styles.knobs}>
+                  {MPR22_CONTROLS.map((ctrl) => {
+                    const value = controls[ctrl.key];
+                    const isDef = Math.abs(value - ctrl.default) < 1e-6;
+                    const rangeId = `${uid}-ctrl-${ctrl.key}`;
+                    return (
+                      <div key={ctrl.key} className={styles.knob}>
+                        <div className={styles.knobHead}>
+                          <label htmlFor={rangeId} className={styles.knobName}>
+                            {ctrl.label}
+                            <span>{ctrl.short}</span>
+                          </label>
+                          <span className={`${styles.knobValue} num`} data-custom={!isDef || undefined}>
+                            {formatKnob(ctrl.key, value)}
+                            {isDef && <small>default</small>}
+                          </span>
+                        </div>
+                        <p className={styles.knobDesc}>{ctrl.description}</p>
+                        <input
+                          id={rangeId}
+                          type="range"
+                          className={styles.slider}
+                          min={ctrl.min}
+                          max={ctrl.max}
+                          step={ctrl.step}
+                          value={value}
+                          onChange={(e) =>
+                            setControls((prev) => ({ ...prev, [ctrl.key]: Number(e.target.value) }))
+                          }
+                        />
+                        <div className={styles.knobEnds}>
+                          <span>{ctrl.lowLabel}</span>
+                          <span>{ctrl.highLabel}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </fieldset>
+
         {/* ---------------------------------------------------------------- options */}
         <fieldset className={styles.group} disabled={disabled}>
           <legend className={styles.legend}>Options</legend>
-          <div className={styles.switchRow}>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={rerank}
-              aria-labelledby={`${uid}-rerank`}
-              aria-describedby={`${uid}-rerank-note`}
-              className={styles.switch}
-              onClick={() => setRerank((v) => !v)}
-            >
-              <span />
-            </button>
-            <div>
-              <p id={`${uid}-rerank`} className={styles.switchLabel}>
-                HandSim 2.0 reranking (experimental)
-              </p>
-              <p id={`${uid}-rerank-note`} className={`${c.small} ${c.faint}`}>
-                Reranks candidate charts with a simulation of hand movement. This version
-                hasn&apos;t been evaluated yet, so it&apos;s off by default.
-              </p>
+          {supportsRerank && (
+            <div className={styles.switchRow}>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={rerank}
+                aria-labelledby={`${uid}-rerank`}
+                aria-describedby={`${uid}-rerank-note`}
+                className={styles.switch}
+                onClick={() => setRerank((v) => !v)}
+              >
+                <span />
+              </button>
+              <div>
+                <p id={`${uid}-rerank`} className={styles.switchLabel}>
+                  HandSim 2.0 reranking (experimental, MPR 2.0 only)
+                </p>
+                <p id={`${uid}-rerank-note`} className={`${c.small} ${c.faint}`}>
+                  Reranks MPR 2.0 candidates with a simulation of hand movement. MPR 2.2 already has
+                  embodied two-hand modeling built directly into the decoder.
+                </p>
+              </div>
             </div>
-          </div>
+          )}
           <label className={`${styles.label} ${styles.seed}`}>
             Seed <span>optional</span>
             <input
@@ -414,6 +576,16 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
           </h2>
 
           <dl className={styles.summaryList}>
+            <div>
+              <dt>Model</dt>
+              <dd>{activeModel.name}</dd>
+            </div>
+            {activeModel.supportsControls && (
+              <div>
+                <dt>Tuning</dt>
+                <dd>{activePreset ? activePreset.label : "Custom"}</dd>
+              </div>
+            )}
             <div>
               <dt>Charts</dt>
               <dd>{selected.length ? selected.join(", ") : "None picked"}</dd>

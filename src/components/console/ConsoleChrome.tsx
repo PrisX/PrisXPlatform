@@ -21,6 +21,7 @@ import {
   SearchIcon,
   ShieldIcon,
   SignOutIcon,
+  TicketIcon,
   UsersIcon,
 } from "./Icons";
 import { openQuickJump, QuickJump, ShortcutHint } from "./QuickJump";
@@ -67,6 +68,7 @@ const ADMIN_SECTION: { label: string; items: NavItem[] } = {
     { href: "/admin", label: "Admin overview", Icon: ShieldIcon, exact: true },
     { href: "/admin/users", label: "Users", Icon: UsersIcon },
     { href: "/admin/jobs", label: "Jobs", Icon: JobsIcon },
+    { href: "/admin/codes", label: "Codes", Icon: TicketIcon },
     { href: "/admin/activity", label: "Activity", Icon: ActivityIcon },
   ],
 };

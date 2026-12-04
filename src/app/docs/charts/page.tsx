@@ -17,20 +17,21 @@ const chartObject = `{
   "id": "chart_0mf3k2a1b9xYz...",
   "object": "chart",
   "status": "running",
-  "stage": "Sonata 2.0: MASTER",
-  "model": "mpr-2.0",
+  "stage": "Sonata Next: MASTER",
+  "model": "mpr-2.2",
   "rerank": "none",
   "title": "Cross†Over (feat. LyuU)",
   "artist": "HyuN",
   "filename": "crossover.mp3",
   "duration_seconds": 154.23,
   "charts": [{ "difficulty": "MASTER", "level": 13.7 }],
+  "controls": null,
   "seed": null,
   "cost": { "amount": "2.59", "refunded": "0.00", "currency": "USD" },
   "error": null,
   "result": null,
-  "created_at": "2026-11-29T10:00:00.000Z",
-  "started_at": "2026-11-29T10:00:05.000Z",
+  "created_at": "2026-12-03T10:00:00.000Z",
+  "started_at": "2026-12-03T10:00:05.000Z",
   "finished_at": null
 }`;
 
@@ -344,8 +345,20 @@ export default function ChartsPage() {
             desc: <>Shorthand for a single chart, used when <code>charts</code> is absent.</>,
           },
           { name: "title, artist", type: "string", required: false, desc: "Default: the file's tags, otherwise the file name." },
-          { name: "model", type: "string", required: false, desc: <>Default <code>mpr-2.0</code>. See <Link href="/docs/models">Models</Link>.</> },
-          { name: "rerank", type: "string", required: false, desc: <><code>none</code> (default) or <code>handsim2</code> (experimental).</> },
+          { name: "model", type: "string", required: false, desc: <>Default <code>mpr-2.2</code> (or <code>mpr-2.0</code> for legacy). See <Link href="/docs/models">Models</Link>.</> },
+          {
+            name: "controls",
+            type: "JSON object",
+            required: false,
+            desc: (
+              <>
+                Optional <code>mpr-2.2</code> tuning knobs, e.g.{" "}
+                <code>{`{"fine_subdivision_bias":0.55,"prior_logit_bias":1.25}`}</code>. Omit for recommended defaults.
+                See <Link href="/docs/models#controls">MPR 2.2 tuning controls</Link>.
+              </>
+            ),
+          },
+          { name: "rerank", type: "string", required: false, desc: <><code>none</code> (default). <code>handsim2</code> is experimental and supported on <code>mpr-2.0</code> only.</> },
           { name: "seed", type: "integer", required: false, desc: "A non-negative integer." },
         ]}
       />
@@ -449,6 +462,7 @@ export default function ChartsPage() {
           { name: "title, artist, filename", type: "string", desc: "Song metadata and the uploaded file name." },
           { name: "duration_seconds", type: "number", desc: "Length of the audio, in seconds." },
           { name: "charts", type: "object[]", desc: <>The requested <code>difficulty</code> and <code>level</code> of each chart.</> },
+          { name: "controls", type: "object | null", desc: <>Custom <code>mpr-2.2</code> tuning controls sent, or null for defaults.</> },
           { name: "seed", type: "integer | null", desc: "The seed you sent, or null." },
           {
             name: "cost",

@@ -33,10 +33,12 @@ export default function OverviewPage() {
 
       <h2 id="model">The model</h2>
       <p>
-        Charts are written by <strong>{model.name}</strong>, which is two models working in turn.{" "}
-        <strong>MPR Aria {model.components.aria}</strong> decides <em>when</em> notes happen. <strong>MPR Sonata 2.0 v2.1</strong> then decides <em>what</em> each note is and{" "}
-        <em>where</em> it goes on the ring. An optional <strong>HandSim {model.components.handsim}</strong>{" "}
-        reranking step is available but experimental, and is off by default. See <Link href="/docs/models">Models</Link>.
+        Charts default to <strong>{model.name}</strong>, two models working in turn: <strong>Aria Next v3</strong>{" "}
+        decides <em>when</em> notes happen using Mel-Band-RoFormer clean vocal separation, and{" "}
+        <strong>Embodied Sonata Next v2</strong> decides <em>what</em> each note is and <em>where</em> it goes while
+        tracking a causal two-hand comfort field, with optional tuning <code>controls</code>. Legacy{" "}
+        <code>mpr-2.0</code> remains selectable (with optional experimental HandSim 2.0 reranking). See{" "}
+        <Link href="/docs/models">Models</Link>.
       </p>
 
       <h2 id="base-url">Base URL</h2>

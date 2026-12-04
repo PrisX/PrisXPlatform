@@ -51,23 +51,184 @@ export const DEFAULT_LEVEL: Record<Difficulty, number> = {
 };
 
 /**
- * Models offered by the API. The latest MPR 2.0 pairing only.
- * HandSim 2.0 reranking is opt-in: its soft-penalty version has not been evaluated on the dev set
- * yet (Maiperatorinator journal 61 §3.3), so it is not the default.
+ * Player-tunable generation controls for MPR 2.2.
+ * Bounds and recommended defaults match `mpr_service.py` on the origin 1:1.
+ */
+export const MPR22_CONTROLS = [
+  {
+    key: "prior_logit_bias",
+    label: "Note density",
+    short: "Overall note volume",
+    description:
+      "Controls how densely the chart follows the audio. Raise it to capture subtler vocals and layers; lower it for more breathing room.",
+    lowLabel: "Lighter",
+    highLabel: "Denser",
+    default: 1.1,
+    min: 0.2,
+    max: 1.8,
+    step: 0.05,
+  },
+  {
+    key: "fine_subdivision_bias",
+    label: "Fine rhythm detail",
+    short: "1/16, 1/12 & 1/32 accents",
+    description:
+      "Boosts or trims rapid sub-beat notes (1/16, 1/12, 1/32) without spamming silence. Great for dense choruses and fast vocal runs.",
+    lowLabel: "Coarser beats",
+    highLabel: "More 1/16 & 1/32",
+    default: 0.0,
+    min: -0.8,
+    max: 1.2,
+    step: 0.05,
+  },
+  {
+    key: "prior_gamma",
+    label: "Onset sharpness",
+    short: "Attack contrast",
+    description:
+      "Sharpens the gap between strong attacks and quiet ticks. Higher locks tightly onto crisp transients; lower lets phrasing flow more freely.",
+    lowLabel: "Softer",
+    highLabel: "Crisper",
+    default: 1.0,
+    min: 0.7,
+    max: 1.4,
+    step: 0.05,
+  },
+  {
+    key: "rhythm_temperature",
+    label: "Rhythm variety",
+    short: "Syncopation & freedom",
+    description:
+      "How closely rhythm follows the single most likely beat pattern. Lower stays tight and predictable; higher allows bolder syncopation.",
+    lowLabel: "Tighter",
+    highLabel: "Freer",
+    default: 0.82,
+    min: 0.55,
+    max: 1.15,
+    step: 0.02,
+  },
+  {
+    key: "type_prior_scale",
+    label: "Slides & DX touch",
+    short: "Note-type expressiveness",
+    description:
+      "Adjusts how eagerly the model places slides, holds, breaks and DX touch notes instead of plain taps.",
+    lowLabel: "More taps",
+    highLabel: "More slides & touch",
+    default: 1.5,
+    min: 0.5,
+    max: 2.5,
+    step: 0.1,
+  },
+  {
+    key: "tap_jack_penalty",
+    label: "Jack guard",
+    short: "Fast same-button protection",
+    description:
+      "Discourages rapid consecutive taps on the exact same button. Higher enforces alternating two-hand flow; 0 allows raw jacks.",
+    lowLabel: "Allow jacks",
+    highLabel: "Strict alternating",
+    default: 0.9,
+    min: 0.0,
+    max: 1.8,
+    step: 0.1,
+  },
+] as const;
+
+export type ControlKey = (typeof MPR22_CONTROLS)[number]["key"];
+export type ChartControls = Record<ControlKey, number>;
+
+export const MPR22_CONTROL_DEFAULTS: ChartControls = {
+  prior_logit_bias: 1.1,
+  fine_subdivision_bias: 0.0,
+  prior_gamma: 1.0,
+  rhythm_temperature: 0.82,
+  type_prior_scale: 1.5,
+  tap_jack_penalty: 0.9,
+};
+
+export const MPR22_PRESETS: readonly {
+  id: string;
+  label: string;
+  note: string;
+  values: ChartControls;
+}[] = [
+  {
+    id: "recommended",
+    label: "Recommended",
+    note: "Balanced MPR 2.2 default calibrated across all difficulties.",
+    values: { ...MPR22_CONTROL_DEFAULTS },
+  },
+  {
+    id: "dense-crisp",
+    label: "Dense & crisp",
+    note: "More 1/16 & 1/32 detail for energetic choruses and fast vocals.",
+    values: {
+      prior_logit_bias: 1.25,
+      fine_subdivision_bias: 0.55,
+      prior_gamma: 1.15,
+      rhythm_temperature: 0.8,
+      type_prior_scale: 1.5,
+      tap_jack_penalty: 1.0,
+    },
+  },
+  {
+    id: "smooth-clean",
+    label: "Smooth & clean",
+    note: "Readable phrasing with fewer micro-subdivisions and extra jack comfort.",
+    values: {
+      prior_logit_bias: 0.85,
+      fine_subdivision_bias: -0.35,
+      prior_gamma: 0.95,
+      rhythm_temperature: 0.76,
+      type_prior_scale: 1.4,
+      tap_jack_penalty: 1.2,
+    },
+  },
+  {
+    id: "expressive-dx",
+    label: "Expressive DX",
+    note: "Richer slides, touch accents and freer rhythmic syncopation.",
+    values: {
+      prior_logit_bias: 1.1,
+      fine_subdivision_bias: 0.15,
+      prior_gamma: 1.0,
+      rhythm_temperature: 0.92,
+      type_prior_scale: 2.0,
+      tap_jack_penalty: 0.8,
+    },
+  },
+] as const;
+
+/**
+ * Models offered by the API. MPR 2.2 is the new default; MPR 2.0 remains selectable for comparison.
  */
 export const MODELS = [
   {
+    id: "mpr-2.2",
+    name: "MPR 2.2",
+    badge: "Recommended",
+    description:
+      "Aria Next v3 (Mel-Band-RoFormer vocals, 49M) paired with Embodied Sonata Next v2 (built-in causal two-hand comfort field, 55M) and tunable chart controls.",
+    components: { aria: "next-v3-soup", sonata: "next-v2" },
+    rerank: ["none"] as const,
+    defaultRerank: "none" as const,
+    supportsControls: true,
+  },
+  {
     id: "mpr-2.0",
     name: "MPR 2.0",
+    badge: "Legacy",
     description:
       "MPR Aria 2.0 (when notes happen) with MPR Sonata 2.0 v2.1 (what and where each note is). Optional HandSim 2.0 reranking.",
     components: { aria: "2.0", sonata: "2.0-v2.1", handsim: "2.0" },
     rerank: ["none", "handsim2"] as const,
     defaultRerank: "none" as const,
+    supportsControls: false,
   },
 ] as const;
 export type ModelId = (typeof MODELS)[number]["id"];
 export type Rerank = "none" | "handsim2";
-export const DEFAULT_MODEL: ModelId = "mpr-2.0";
+export const DEFAULT_MODEL: ModelId = "mpr-2.2";
 
 export const KEY_PREFIX = "prx-";

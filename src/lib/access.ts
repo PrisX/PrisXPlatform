@@ -127,6 +127,7 @@ export async function checkAccess(
       checkedAt: schema.user.accessCheckedAt,
       reason: schema.user.accessReason,
       blockedAt: schema.user.blockedAt,
+      referralCodeId: schema.user.referralCodeId,
     })
     .from(schema.user)
     .where(eq(schema.user.id, userId));
@@ -138,6 +139,20 @@ export async function checkAccess(
     const result: AccessResult = { granted: false, reason: "suspended" };
     if (signIn) await audit({ action: "sign_in_check", actorUserId: null, targetUserId: userId, detail: describe(result) });
     return result;
+  }
+
+  // Referral-invited users keep access permanently unless suspended by an admin.
+  if (row.referralCodeId) {
+    await grantBetaOnce(userId);
+    if (signIn) {
+      await audit({
+        action: "sign_in_check",
+        actorUserId: null,
+        targetUserId: userId,
+        detail: { result: "granted", via: "referral" },
+      });
+    }
+    return { granted: true };
   }
 
   const fresh = row.checkedAt && Date.now() - row.checkedAt.getTime() < ACCESS_RECHECK_MS;

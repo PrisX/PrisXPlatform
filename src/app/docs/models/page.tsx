@@ -6,33 +6,44 @@ import { DocPage } from "@/components/docs/DocPage";
 import { Endpoint } from "@/components/docs/Endpoint";
 import { ParamTable } from "@/components/docs/ParamTable";
 import { BASE_URL } from "@/components/docs/shared";
-import { DEFAULT_LEVEL, DIFFICULTIES, MIN_BILLED_SECONDS, MODELS, PRICE_CENTS_PER_AUDIO_MINUTE } from "@/lib/config";
+import {
+  DEFAULT_LEVEL,
+  DEFAULT_MODEL,
+  DIFFICULTIES,
+  MIN_BILLED_SECONDS,
+  MODELS,
+  MPR22_CONTROLS,
+  PRICE_CENTS_PER_AUDIO_MINUTE,
+} from "@/lib/config";
 import { formatUsd } from "@/lib/pricing";
 
 export const metadata: Metadata = { title: "Models" };
 
-const m = MODELS[0];
-
 const response = JSON.stringify(
   {
     object: "list",
-    data: [
-      {
-        id: m.id,
-        object: "model",
-        name: m.name,
-        description: m.description,
-        components: m.components,
-        rerank_options: [...m.rerank],
-        default_rerank: m.defaultRerank,
-        difficulties: [...DIFFICULTIES],
-        pricing: {
-          per_audio_minute_per_chart: formatUsd(PRICE_CENTS_PER_AUDIO_MINUTE),
-          currency: "USD",
-          min_billed_seconds: MIN_BILLED_SECONDS,
-        },
+    default_model: DEFAULT_MODEL,
+    data: MODELS.map((m) => ({
+      id: m.id,
+      object: "model",
+      name: m.name,
+      default: m.id === DEFAULT_MODEL,
+      description: m.description,
+      components: m.components,
+      rerank_options: [...m.rerank],
+      default_rerank: m.defaultRerank,
+      controls: m.supportsControls
+        ? Object.fromEntries(
+            MPR22_CONTROLS.map((c) => [c.key, { default: c.default, min: c.min, max: c.max, step: c.step }]),
+          )
+        : null,
+      difficulties: [...DIFFICULTIES],
+      pricing: {
+        per_audio_minute_per_chart: formatUsd(PRICE_CENTS_PER_AUDIO_MINUTE),
+        currency: "USD",
+        min_billed_seconds: MIN_BILLED_SECONDS,
       },
-    ],
+    })),
   },
   null,
   2,
@@ -44,6 +55,7 @@ export default function ModelsPage() {
       toc={[
         { id: "list", label: "List models" },
         { id: "object", label: "The model object" },
+        { id: "controls", label: "MPR 2.2 tuning controls" },
         { id: "difficulties", label: "Difficulties and levels" },
         { id: "rerank", label: "Reranking" },
       ]}
@@ -53,8 +65,9 @@ export default function ModelsPage() {
         <span className="hl-rest">What is available and how it is configured.</span>
       </h1>
       <p>
-        The API currently offers one model, <code>{m.id}</code>. It is the latest MPR pairing: MPR Aria 2.0 for
-        timing and MPR Sonata 2.0 v2.1 for note content and placement, with optional HandSim 2.0 reranking.
+        The API defaults to <code>mpr-2.2</code> — Aria Next v3 (Mel-Band-RoFormer vocals, 49M) paired with Embodied
+        Sonata Next v2 (causal two-hand comfort field, 55M) and optional chart tuning controls. <code>mpr-2.0</code>{" "}
+        remains available if you want to compare against the previous release.
       </p>
 
       <h2 id="list">List models</h2>
@@ -90,9 +103,10 @@ console.log(data[0].id);`,
       <ParamTable
         caption="Model object fields"
         rows={[
-          { name: "id", type: "string", desc: <>The value to send as <code>model</code>. Currently <code>{m.id}</code>.</> },
+          { name: "id", type: "string", desc: <>The value to send as <code>model</code>: <code>mpr-2.2</code> (default) or <code>mpr-2.0</code>.</> },
           { name: "object", type: "string", desc: <>Always <code>&quot;model&quot;</code>.</> },
           { name: "name", type: "string", desc: "Display name." },
+          { name: "default", type: "boolean", desc: "True for the model used when a request omits `model`." },
           { name: "description", type: "string", desc: "A one-sentence description of how the model works." },
           {
             name: "components",
@@ -106,6 +120,11 @@ console.log(data[0].id);`,
           },
           { name: "rerank_options", type: "string[]", desc: <>Values accepted for <code>rerank</code>.</> },
           { name: "default_rerank", type: "string", desc: <>The <code>rerank</code> value used when you send none.</> },
+          {
+            name: "controls",
+            type: "object | null",
+            desc: <>Allowed tuning control keys with default, min, max and step (available on <code>mpr-2.2</code> only).</>,
+          },
           { name: "difficulties", type: "string[]", desc: <>Difficulty names accepted in <code>charts[].difficulty</code>.</> },
           {
             name: "pricing",
@@ -118,6 +137,25 @@ console.log(data[0].id);`,
             ),
           },
         ]}
+      />
+
+      <h2 id="controls">MPR 2.2 tuning controls</h2>
+      <p>
+        With <code>mpr-2.2</code>, pass an optional JSON object in <code>controls</code> to adjust chart density, fine
+        subdivision detail, onset sharpness, rhythm freedom, slide/touch balance or jack protection. Any omitted key
+        uses its recommended default:
+      </p>
+      <ParamTable
+        caption="MPR 2.2 tuning controls"
+        rows={MPR22_CONTROLS.map((ctrl) => ({
+          name: ctrl.key,
+          type: `${ctrl.min}..${ctrl.max}`,
+          desc: (
+            <>
+              <strong>{ctrl.label}</strong> (default <code>{ctrl.default}</code>) — {ctrl.description}
+            </>
+          ),
+        }))}
       />
 
       <h2 id="difficulties">Difficulties and levels</h2>
@@ -147,11 +185,12 @@ console.log(data[0].id);`,
       </p>
       <ul>
         <li>
-          <code>none</code> (default): the model output is used as is.
+          <code>none</code> (default): the model output is used as is. For <code>mpr-2.2</code>, two-hand kinematics are
+          already built into Embodied Sonata Next v2, so <code>none</code> is the only option.
         </li>
         <li>
-          <code>handsim2</code>: applies HandSim {m.components.handsim} reranking. This is <strong>experimental</strong>: it has
-          not been fully evaluated yet, so it is opt-in.
+          <code>handsim2</code> (<code>mpr-2.0</code> only): applies experimental HandSim 2.0 candidate reranking on the
+          legacy <code>mpr-2.0</code> model.
         </li>
       </ul>
     </DocPage>

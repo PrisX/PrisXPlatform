@@ -9,7 +9,7 @@ import { LocalTime } from "@/components/console/LocalTime";
 import { DifficultyChips, formatDuration } from "@/components/console/Page";
 import type { ChartObject } from "@/components/console/types";
 import { useChartJob } from "@/components/console/useChartJob";
-import { MODELS } from "@/lib/config";
+import { MODELS, MPR22_CONTROLS } from "@/lib/config";
 import styles from "../charts.module.css";
 
 const RERANK_LABEL: Record<string, string> = {
@@ -69,6 +69,19 @@ export function ChartDetail({ initial }: { initial: ChartObject }) {
               <dt>Reranking</dt>
               <dd>{RERANK_LABEL[chart.rerank] ?? chart.rerank}</dd>
             </div>
+            {chart.controls && Object.keys(chart.controls).length > 0 && (
+              <div>
+                <dt>Tuning</dt>
+                <dd>
+                  {Object.entries(chart.controls)
+                    .map(([k, v]) => {
+                      const label = MPR22_CONTROLS.find((x) => x.key === k)?.label ?? k;
+                      return `${label} ${v}`;
+                    })
+                    .join(" · ")}
+                </dd>
+              </div>
+            )}
             <div>
               <dt>Seed</dt>
               <dd className="num">{chart.seed ?? "Random"}</dd>

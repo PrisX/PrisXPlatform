@@ -6,6 +6,7 @@ import { Wordmark } from "@/components/Wordmark";
 import type { AccessReason } from "@/lib/access";
 import { AuthFrame } from "../AuthFrame";
 import styles from "../auth.module.css";
+import { ReferralForm } from "./ReferralForm";
 
 export const metadata: Metadata = { title: "No access yet" };
 
@@ -63,13 +64,14 @@ export default async function NoAccessPage({ searchParams }: PageProps<"/no-acce
 
         <p className={styles.body}>{copy.body}</p>
 
+        {!suspended && <ReferralForm />}
+
         {!suspended && (
           <div className={styles.notice}>
             <strong>Access is limited during the closed beta</strong>
             <span>
-              PrisX AI Platform is open only to members of the PrisX Discord server with the beta-tester role,
-              and to members of our partner community server.
-              We check again each time you try, and about once a day after you&apos;re in.
+              PrisX AI Platform is open to members of the PrisX Discord server with the beta-tester role,
+              members of our partner community server, or anyone with an invite code.
             </span>
           </div>
         )}
@@ -78,8 +80,8 @@ export default async function NoAccessPage({ searchParams }: PageProps<"/no-acce
           {/* A plain link: /auth/continue is a route handler that re-checks with Discord and redirects.
               Trying again can't lift a suspension, so a suspended account only gets Sign out. */}
           {!suspended && (
-            <a href="/auth/continue" className={`${ui.pill} ${ui.pillLight} ${ui.pillLg}`}>
-              Try again
+            <a href="/auth/continue" className={`${ui.pill} ${ui.pillDark} ${ui.pillLg} ${styles.ghostButton}`}>
+              Check Discord again
               <ArrowRight size={14} />
             </a>
           )}

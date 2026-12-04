@@ -153,6 +153,37 @@ function describe(item: TimelineItem): { event: string; details: ReactNode[] } {
         ],
       };
     }
+    case "referral_redeemed":
+      return {
+        event: "Invite code redeemed",
+        details: [str(d?.code) && <code key="c" className={c.mono}>{str(d?.code)}</code>],
+      };
+    case "credit_code_redeemed": {
+      const amount = num(d?.amount_cents);
+      return {
+        event: "Credit code redeemed",
+        details: [
+          str(d?.code) && <code key="c" className={c.mono}>{str(d?.code)}</code>,
+          amount !== null && <Credits key="a" cents={amount} word={false} signed />,
+        ],
+      };
+    }
+    case "referral_code_created":
+    case "referral_code_revoked":
+    case "referral_code_restored":
+    case "credit_code_created":
+    case "credit_code_revoked":
+    case "credit_code_restored": {
+      const amount = num(d?.amount_cents);
+      return {
+        event: item.kind.replace(/_/g, " ").replace(/^\w/, (ch) => ch.toUpperCase()),
+        details: [
+          str(d?.code) && <code key="c" className={c.mono}>{str(d?.code)}</code>,
+          amount !== null && <Credits key="a" cents={amount} word={false} />,
+          str(d?.note) && <span key="n">{str(d?.note)}</span>,
+        ],
+      };
+    }
     default:
       return { event: item.kind.replace(/_/g, " "), details: [] };
   }

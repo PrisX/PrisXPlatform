@@ -15,6 +15,13 @@
       "when": 1795957625249,
       "tag": "0001_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796268376661,
+      "tag": "0002_mpr22_codes",
+      "breakpoints": true
     }
   ]
 }

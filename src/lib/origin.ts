@@ -20,6 +20,7 @@ export type OriginOptions = {
   charts: ChartSpec[];
   rerank: string;
   seed: number | null;
+  controls?: Record<string, number> | null;
 };
 
 export class OriginNotFound extends Error {}

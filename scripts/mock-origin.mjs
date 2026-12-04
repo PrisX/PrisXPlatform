@@ -218,7 +218,13 @@ const server = createServer(async (req, res) => {
     const path = url.pathname.replace(/\/+$/, "");
 
     if (req.method === "GET" && path === "/health") {
-      return send(res, 200, { ok: true, busy: current !== null, queued: queue.length, models: ["mpr-2.0"] });
+      return send(res, 200, {
+        ok: true,
+        busy: current !== null,
+        queued: queue.length,
+        models: ["mpr-2.2", "mpr-2.0"],
+        default_model: "mpr-2.2",
+      });
     }
 
     if (req.method === "POST" && path === "/jobs") {

@@ -14,6 +14,7 @@ const ITEMS: Item[] = [
   { group: "Console", label: "Charts", href: "/charts", keywords: "jobs history download zip" },
   { group: "Console", label: "API keys", href: "/keys", keywords: "token create revoke secret" },
   { group: "Console", label: "Credits", href: "/billing", keywords: "balance quota billing" },
+  { group: "Console", label: "Redeem credit code", href: "/billing#redeem", keywords: "promo code voucher credits redeem" },
   { group: "Console", label: "Credit ledger", href: "/billing#ledger", keywords: "grant charge refund history" },
   { group: "Console", label: "Pricing", href: "/billing#pricing", keywords: "cost per minute example" },
   { group: "Docs", label: "Docs overview", href: "/docs", keywords: "introduction quick start" },

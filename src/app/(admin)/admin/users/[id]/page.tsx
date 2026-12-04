@@ -121,6 +121,20 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
               <dt>Beta grant</dt>
               <dd>{user.grantedAt ? <LocalTime iso={user.grantedAt.toISOString()} /> : "Not given yet"}</dd>
             </div>
+            {user.referralCodeId && (
+              <div>
+                <dt>Invite access</dt>
+                <dd>
+                  Granted via invite code
+                  {user.referralGrantedAt && (
+                    <>
+                      {" "}
+                      · <LocalTime iso={user.referralGrantedAt.toISOString()} />
+                    </>
+                  )}
+                </dd>
+              </div>
+            )}
             <div>
               <dt>Last seen</dt>
               <dd>

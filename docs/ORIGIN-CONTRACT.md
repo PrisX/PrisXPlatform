@@ -22,7 +22,7 @@ All JSON. Times are seconds. Unknown job ids return `404 {"error": "not_found"}`
 ### `GET /health`
 
 ```json
-{ "ok": true, "busy": false, "queued": 0, "models": ["mpr-2.0"] }
+{ "ok": true, "busy": false, "queued": 0, "models": ["mpr-2.2", "mpr-2.0"], "default_model": "mpr-2.2" }
 ```
 
 ### `POST /jobs`
@@ -35,17 +35,19 @@ All JSON. Times are seconds. Unknown job ids return `404 {"error": "not_found"}`
 ```json
 {
   "platform_job_id": "chart_…",
-  "model": "mpr-2.0",
+  "model": "mpr-2.2",
   "title": "Song title",
   "artist": "Artist or null",
   "charts": [{ "difficulty": "MASTER", "level": 13.7 }, { "difficulty": "Re:MASTER", "level": 14.5 }],
   "rerank": "none",
+  "controls": { "fine_subdivision_bias": 0.55 },
   "seed": null
 }
 ```
 
-- `model` `mpr-2.0` = MPR Aria 2.0 + MPR Sonata 2.0 v2.1.
-- `rerank` is `none` or `handsim2` (HandSim 2.0 candidate reranking, journal 61).
+- `model` `mpr-2.2` (default) = Aria Next v3 + Embodied Sonata Next v2; `mpr-2.0` = legacy Aria 2.0 + Sonata 2.0 v2.1.
+- `controls` (optional, `mpr-2.2` only) accepts `prior_logit_bias`, `fine_subdivision_bias`, `prior_gamma`, `rhythm_temperature`, `type_prior_scale`, `tap_jack_penalty`.
+- `rerank` is `none` (default for both models) or `handsim2` (`mpr-2.0` only; `mpr-2.2` has built-in embodied two-hand modeling).
 - `difficulty` is one of `BASIC`, `ADVANCED`, `EXPERT`, `MASTER`, `Re:MASTER`; `level` is the target constant (1.0–15.0).
 
 Response `202`:

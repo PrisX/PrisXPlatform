@@ -16,6 +16,13 @@ import {
   unsuspendUser,
 } from "@/lib/admin-actions";
 import { parseAdjustAmount } from "@/lib/admin-amount";
+import {
+  CodeError,
+  createCreditCode,
+  createReferralCode,
+  setCreditCodeRevoked,
+  setReferralCodeRevoked,
+} from "@/lib/codes";
 import { originLog } from "@/lib/origin";
 import { formatUsd } from "@/lib/pricing";
 
@@ -35,7 +42,7 @@ async function attempt(run: () => Promise<string>): Promise<ActionResult> {
     refresh();
     return ok(message);
   } catch (error) {
-    if (error instanceof AdminActionError) return fail(error.message);
+    if (error instanceof AdminActionError || error instanceof CodeError) return fail(error.message);
     console.error("admin action failed", error);
     return fail("Something went wrong. Nothing may have changed; reload to check.");
   }
@@ -126,4 +133,49 @@ export async function jobLogAction(jobId: string): Promise<{ log: string | null;
     .where(eq(schema.chartJob.id, jobId));
   const log = job?.originJobId ? await originLog(job.originJobId) : null;
   return { log, at: Date.now() };
+}
+
+// ---------------------------------------------------------------- codes
+
+export async function createReferralCodeAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  return attempt(async () => {
+    const created = await createReferralCode(admin.id, {
+      code: text(form, "code"),
+      maxUses: text(form, "maxUses"),
+      expiresAt: text(form, "expiresAtIso") || text(form, "expiresAt"),
+      note: text(form, "note"),
+    });
+    return `Created invite code ${created.code}.`;
+  });
+}
+
+export async function toggleReferralCodeAction(codeId: string, revoke: boolean): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  return attempt(async () => {
+    const code = await setReferralCodeRevoked(admin.id, codeId, revoke);
+    return revoke ? `Revoked invite code ${code}.` : `Restored invite code ${code}.`;
+  });
+}
+
+export async function createCreditCodeAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  return attempt(async () => {
+    const created = await createCreditCode(admin.id, {
+      code: text(form, "code"),
+      amount: text(form, "amount"),
+      maxUses: text(form, "maxUses"),
+      expiresAt: text(form, "expiresAtIso") || text(form, "expiresAt"),
+      note: text(form, "note"),
+    });
+    return `Created credit code ${created.code} for $${formatUsd(created.amountCents)}.`;
+  });
+}
+
+export async function toggleCreditCodeAction(codeId: string, revoke: boolean): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  return attempt(async () => {
+    const code = await setCreditCodeRevoked(admin.id, codeId, revoke);
+    return revoke ? `Revoked credit code ${code}.` : `Restored credit code ${code}.`;
+  });
 }

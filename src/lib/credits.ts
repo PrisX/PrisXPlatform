@@ -47,6 +47,7 @@ export type NewJob = {
   audioBytes: number;
   durationSeconds: number;
   charts: ChartSpec[];
+  controls: Record<string, number> | null;
   seed: number | null;
   costCents: number;
 };
@@ -58,6 +59,7 @@ export type ChargeOutcome = "ok" | "insufficient_credits" | "too_many_active_job
  * unless the balance covers the cost and the user is under the active-job limit.
  */
 export async function createChargedJob(job: NewJob): Promise<ChargeOutcome> {
+  const controlsJson = job.controls ? JSON.stringify(job.controls) : null;
   const rows = await exec<{ id: string }>(sql`
     WITH u AS (
       UPDATE "user"
@@ -70,10 +72,10 @@ export async function createChargedJob(job: NewJob): Promise<ChargeOutcome> {
     ),
     j AS (
       INSERT INTO chart_job (id, user_id, api_key_id, status, model, rerank, title, artist, filename,
-                             audio_bytes, duration_seconds, charts, seed, cost_cents)
+                             audio_bytes, duration_seconds, charts, controls, seed, cost_cents)
       SELECT ${job.id}, u.id, ${job.apiKeyId}, 'queued', ${job.model}, ${job.rerank}, ${job.title},
              ${job.artist}, ${job.filename}, ${job.audioBytes}, ${job.durationSeconds},
-             ${JSON.stringify(job.charts)}::jsonb, ${job.seed}, ${job.costCents}
+             ${JSON.stringify(job.charts)}::jsonb, ${controlsJson}::jsonb, ${job.seed}, ${job.costCents}
       FROM u
       RETURNING id, user_id
     )

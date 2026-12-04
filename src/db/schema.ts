@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, real, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 // ---------------------------------------------------------------- Better Auth core tables
 // Column names follow Better Auth's defaults; extra columns on `user` are declared as
@@ -25,6 +25,9 @@ export const user = pgTable("user", {
   blockedAt: timestamp("blocked_at"),
   /** The admin's reason for the suspension. Internal: never shown to the user. */
   blockedReason: text("blocked_reason"),
+  /** Set when access was granted via a referral invite code; bypasses daily Discord rechecks. */
+  referralCodeId: text("referral_code_id"),
+  referralGrantedAt: timestamp("referral_granted_at"),
 });
 
 export const session = pgTable(
@@ -142,6 +145,8 @@ export const chartJob = pgTable(
     audioBytes: integer("audio_bytes").notNull(),
     durationSeconds: real("duration_seconds").notNull(),
     charts: jsonb("charts").$type<ChartSpec[]>().notNull(),
+    /** Optional MPR 2.2 decoding controls (null when defaults or mpr-2.0). */
+    controls: jsonb("controls").$type<Record<string, number> | null>(),
     seed: integer("seed"),
     costCents: integer("cost_cents").notNull(),
     refundedCents: integer("refunded_cents").notNull().default(0),
@@ -184,8 +189,82 @@ export const auditEvent = pgTable(
   ],
 );
 
+/** Admin-issued invite / referral codes that unlock closed-beta access on /no-access. */
+export const referralCode = pgTable("referral_code", {
+  id: text("id").primaryKey(),
+  /** Uppercase normalized code string, e.g. "PRX-BETA-2026". */
+  code: text("code").notNull().unique(),
+  note: text("note"),
+  /** Null means unlimited redemptions. */
+  maxUses: integer("max_uses"),
+  usedCount: integer("used_count").notNull().default(0),
+  /** Null means the code does not expire. */
+  expiresAt: timestamp("expires_at"),
+  revokedAt: timestamp("revoked_at"),
+  createdByUserId: text("created_by_user_id").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const referralRedemption = pgTable(
+  "referral_redemption",
+  {
+    id: text("id").primaryKey(),
+    codeId: text("code_id")
+      .notNull()
+      .references(() => referralCode.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("referral_redemption_code_user_uidx").on(t.codeId, t.userId),
+    index("referral_redemption_code_idx").on(t.codeId, t.createdAt),
+  ],
+);
+
+/** Admin-issued credit promo codes redeemable on /billing (once per user per code). */
+export const creditCode = pgTable("credit_code", {
+  id: text("id").primaryKey(),
+  /** Uppercase normalized code string, e.g. "MPR22-LAUNCH". */
+  code: text("code").notNull().unique(),
+  /** Credits granted on redemption, in US cents (> 0). */
+  amountCents: integer("amount_cents").notNull(),
+  note: text("note"),
+  /** Null means unlimited total redemptions across distinct users. */
+  maxUses: integer("max_uses"),
+  usedCount: integer("used_count").notNull().default(0),
+  /** Null means the code does not expire. */
+  expiresAt: timestamp("expires_at"),
+  revokedAt: timestamp("revoked_at"),
+  createdByUserId: text("created_by_user_id").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const creditCodeRedemption = pgTable(
+  "credit_code_redemption",
+  {
+    id: text("id").primaryKey(),
+    codeId: text("code_id")
+      .notNull()
+      .references(() => creditCode.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    amountCents: integer("amount_cents").notNull(),
+    ledgerId: text("ledger_id").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("credit_code_redemption_code_user_uidx").on(t.codeId, t.userId),
+    index("credit_code_redemption_code_idx").on(t.codeId, t.createdAt),
+  ],
+);
+
 export type User = typeof user.$inferSelect;
 export type ApiKey = typeof apiKey.$inferSelect;
 export type ChartJob = typeof chartJob.$inferSelect;
 export type LedgerEntry = typeof creditLedger.$inferSelect;
 export type AuditEvent = typeof auditEvent.$inferSelect;
+export type ReferralCode = typeof referralCode.$inferSelect;
+export type CreditCode = typeof creditCode.$inferSelect;

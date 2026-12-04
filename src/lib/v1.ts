@@ -112,6 +112,21 @@ export async function parseChartForm(request: Request): Promise<Omit<ChartReques
     }
   }
 
+  let controls: Record<string, unknown> | null = null;
+  const rawControls = text("controls");
+  if (rawControls !== null) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawControls);
+    } catch {
+      throw new ApiError("invalid_request_error", '`controls` must be valid JSON, e.g. {"fine_subdivision_bias":0.5}.');
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      throw new ApiError("invalid_request_error", "`controls` must be a JSON object.");
+    }
+    controls = parsed as Record<string, unknown>;
+  }
+
   let seed: number | null = null;
   const rawSeed = text("seed");
   if (rawSeed !== null) {
@@ -121,5 +136,14 @@ export async function parseChartForm(request: Request): Promise<Omit<ChartReques
     }
   }
 
-  return { file: audio, title: text("title"), artist: text("artist"), model: text("model"), rerank: text("rerank"), charts, seed };
+  return {
+    file: audio,
+    title: text("title"),
+    artist: text("artist"),
+    model: text("model"),
+    rerank: text("rerank"),
+    charts,
+    controls,
+    seed,
+  };
 }
