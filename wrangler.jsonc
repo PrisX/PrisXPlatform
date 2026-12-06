@@ -22,7 +22,9 @@
   },
   // Workers Logs: per-request logs with CPU time and outcome (e.g. exceededCpu) in the
   // dashboard's Observability tab. The free plan includes 200,000 log events per day.
-  "observability": { "enabled": true, "head_sampling_rate": 1 }
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // Run the Worker close to Neon Postgres to minimize per-SSR DB round-trip latency.
+  "placement": { "mode": "smart" }
   // Secrets (set with `npx wrangler secret put NAME`): DATABASE_URL, BETTER_AUTH_SECRET,
   // DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, ORIGIN_URL, ORIGIN_SECRET, and optionally
   // CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET when the tunnel sits behind Cloudflare Access.

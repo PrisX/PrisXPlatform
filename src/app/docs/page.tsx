@@ -33,12 +33,11 @@ export default function OverviewPage() {
 
       <h2 id="model">The model</h2>
       <p>
-        Charts default to <strong>{model.name}</strong>, two models working in turn: <strong>Aria Next v3</strong>{" "}
-        decides <em>when</em> notes happen using Mel-Band-RoFormer clean vocal separation, and{" "}
-        <strong>Embodied Sonata Next v2</strong> decides <em>what</em> each note is and <em>where</em> it goes while
-        tracking a causal two-hand comfort field, with optional tuning <code>controls</code>. Legacy{" "}
-        <code>mpr-2.0</code> remains selectable (with optional experimental HandSim 2.0 reranking). See{" "}
-        <Link href="/docs/models">Models</Link>.
+        Charts default to <strong>{model.name}</strong>, pairing the <strong>Aria 4.1 + 4.0 v2</strong> onset ensemble
+        (200 Hz short-window transients + Mel-Band-RoFormer clean vocal separation) with{" "}
+        <strong>Embodied Sonata 3.0 Flagship (98.6M)</strong>, which tracks an 88-dim two-hand &amp; screen canvas with
+        optional Dual-Mode rhythm and Era/Charter <code>controls</code>. Previous <code>mpr-2.2</code> and legacy{" "}
+        <code>mpr-2.0</code> remain selectable. See <Link href="/docs/models">Models</Link>.
       </p>
 
       <h2 id="base-url">Base URL</h2>

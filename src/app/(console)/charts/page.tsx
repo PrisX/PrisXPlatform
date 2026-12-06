@@ -19,10 +19,13 @@ export default async function ChartsPage({ searchParams }: PageProps<"/charts">)
   const user = await currentUser();
   const { before } = await searchParams;
   const cursor = typeof before === "string" && before ? before : undefined;
-  const { data, hasMore } = await listJobs(user.id, { limit: PAGE_SIZE, before: cursor });
+  const [{ data, hasMore, statusChanged }, initialCounts] = await Promise.all([
+    listJobs(user.id, { limit: PAGE_SIZE, before: cursor }),
+    jobSummary(user.id),
+  ]);
+  const counts = statusChanged ? await jobSummary(user.id) : initialCounts;
   const jobs = data.map((job) => serializeJob(job, apiBase()));
   const last = jobs.at(-1);
-  const counts = await jobSummary(user.id);
   const tally = [
     { label: "All jobs", value: counts.total },
     { label: "Succeeded", value: counts.succeeded },

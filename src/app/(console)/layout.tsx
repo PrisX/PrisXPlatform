@@ -1,19 +1,16 @@
 import type { ReactNode } from "react";
 import { ConsoleChrome } from "@/components/console/ConsoleChrome";
 import { ConsoleFooter } from "@/components/console/ConsoleFooter";
-import { isAdmin } from "@/lib/admin";
 import { formatUsd } from "@/lib/pricing";
-import { currentUser } from "./current-user";
+import { currentUserContext } from "./current-user";
 import styles from "./console-layout.module.css";
 
 /**
- * Every signed-in console page. requireUser() sends signed-out visitors to /login and anyone the
- * Discord gate refuses to /no-access, so pages below can assume an allowed user. Admins also see
- * the Admin section in the navigation.
+ * Every signed-in console page. currentUserContext() resolves session, beta gate, user row, and
+ * admin flag in a single Neon round trip shared with the page below.
  */
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
-  const user = await currentUser();
-  const admin = await isAdmin(user.id);
+  const { user, isAdmin: admin } = await currentUserContext();
 
   return (
     <div className={styles.shell}>

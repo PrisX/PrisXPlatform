@@ -33,7 +33,7 @@ export function ChartsTable({ jobs, caption }: { jobs: ChartObject[]; caption: s
             <tr key={job.id}>
               <td data-cell="title">
                 <span className={styles.rowTitle}>
-                  <Link href={`/charts/${job.id}`}>{job.title}</Link>
+                  <Link href={`/charts/${job.id}`} prefetch={false}>{job.title}</Link>
                   {job.artist && <span className={styles.rowSub}>{job.artist}</span>}
                 </span>
               </td>

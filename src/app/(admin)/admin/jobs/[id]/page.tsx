@@ -14,7 +14,7 @@ import { ArrowLeft } from "@/components/console/Icons";
 import { LocalTime } from "@/components/console/LocalTime";
 import { DifficultyChips, formatDuration, Section } from "@/components/console/Page";
 import { StatusPill } from "@/components/console/StatusPill";
-import { MODELS, MPR22_CONTROLS } from "@/lib/config";
+import { ALL_CONTROL_LABELS, MODELS } from "@/lib/config";
 import { isTerminal } from "@/lib/jobs";
 import { originLog } from "@/lib/origin";
 import { formatUsd } from "@/lib/pricing";
@@ -117,7 +117,7 @@ export default async function AdminJobPage({ params }: PageProps<"/admin/jobs/[i
               <dd>
                 {Object.entries(job.controls)
                   .map(([k, v]) => {
-                    const label = MPR22_CONTROLS.find((x) => x.key === k)?.label ?? k;
+                    const label = ALL_CONTROL_LABELS[k] ?? k;
                     return `${label} ${v}`;
                   })
                   .join(" · ")}

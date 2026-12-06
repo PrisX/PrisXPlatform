@@ -47,7 +47,7 @@ export type NewJob = {
   audioBytes: number;
   durationSeconds: number;
   charts: ChartSpec[];
-  controls: Record<string, number> | null;
+  controls: Record<string, number | string> | null;
   seed: number | null;
   costCents: number;
 };

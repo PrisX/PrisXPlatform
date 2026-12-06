@@ -34,7 +34,7 @@ export function Person({
       <UserAvatar name={label} image={image ?? null} size={size} />
       <span className={styles.personText}>
         {id && name ? (
-          <Link href={`/admin/users/${id}`} className={styles.personName}>
+          <Link href={`/admin/users/${id}`} prefetch={false} className={styles.personName}>
             {label}
           </Link>
         ) : (

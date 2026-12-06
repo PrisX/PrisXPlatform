@@ -153,7 +153,7 @@ export default async function BillingPage() {
                     <td className={styles.note}>{row.note ?? "—"}</td>
                     <td>
                       {row.jobId ? (
-                        <Link href={`/charts/${row.jobId}`} className={styles.jobLink}>
+                        <Link href={`/charts/${row.jobId}`} prefetch={false} className={styles.jobLink}>
                           <code className={c.mono}>{row.jobId}</code>
                         </Link>
                       ) : (

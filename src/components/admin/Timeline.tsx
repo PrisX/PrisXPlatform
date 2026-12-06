@@ -14,7 +14,7 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 function JobLink({ id, title }: { id: string | null; title: string | null }) {
   if (!id) return null;
   return (
-    <Link href={`/admin/jobs/${id}`} className={styles.link}>
+    <Link href={`/admin/jobs/${id}`} prefetch={false} className={styles.link}>
       {title ?? id}
     </Link>
   );
@@ -220,7 +220,7 @@ export function Timeline({ items, caption, showWho = true }: { items: TimelineIt
                 {showWho && (
                   <td className={styles.who}>
                     {item.userId ? (
-                      <Link href={`/admin/users/${item.userId}`} className={styles.link}>
+                      <Link href={`/admin/users/${item.userId}`} prefetch={false} className={styles.link}>
                         {item.userName ?? "Deleted user"}
                       </Link>
                     ) : (
@@ -229,7 +229,7 @@ export function Timeline({ items, caption, showWho = true }: { items: TimelineIt
                     {byAdmin && (
                       <span className={styles.by}>
                         by{" "}
-                        <Link href={`/admin/users/${item.actorId}`} className={styles.link}>
+                        <Link href={`/admin/users/${item.actorId}`} prefetch={false} className={styles.link}>
                           {item.actorName ?? "a deleted admin"}
                         </Link>
                       </span>

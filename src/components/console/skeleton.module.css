@@ -1,0 +1,90 @@
+/* Dark-theme loading skeleton matching existing surface and border CSS variables. */
+
+.wrap {
+  display: grid;
+  gap: 28px;
+}
+
+.head {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.bar {
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fg-3) 14%, var(--bg));
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.title {
+  width: min(320px, 65%);
+  height: 36px;
+}
+
+.sub {
+  width: min(460px, 85%);
+  height: 18px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  height: 132px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fg-3) 8%, var(--bg));
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.panel {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fg-3) 5%, var(--bg));
+}
+
+.row {
+  height: 18px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fg-3) 12%, var(--bg));
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.rowWide {
+  width: 92%;
+}
+
+.rowMid {
+  width: 74%;
+}
+
+.rowShort {
+  width: 56%;
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .card,
+  .row {
+    animation: none;
+    opacity: 0.65;
+  }
+}

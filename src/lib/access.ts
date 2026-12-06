@@ -128,11 +128,30 @@ export async function checkAccess(
       reason: schema.user.accessReason,
       blockedAt: schema.user.blockedAt,
       referralCodeId: schema.user.referralCodeId,
+      grantedAt: schema.user.grantedAt,
     })
     .from(schema.user)
     .where(eq(schema.user.id, userId));
   if (!row) return { granted: false, reason: "no_discord_account" };
 
+  return evaluateAccessRow(userId, row, { force, actorUserId });
+}
+
+export type AccessRow = {
+  granted: boolean;
+  checkedAt: Date | null;
+  reason: string | null;
+  blockedAt: Date | null;
+  referralCodeId: string | null;
+  grantedAt: Date | null;
+};
+
+/** Evaluates access using an already-fetched user row, avoiding redundant Neon round trips. */
+export async function evaluateAccessRow(
+  userId: string,
+  row: AccessRow,
+  { force = false, actorUserId = null }: { force?: boolean; actorUserId?: string | null } = {},
+): Promise<AccessResult> {
   const signIn = force && !actorUserId;
 
   if (row.blockedAt) {
@@ -142,8 +161,9 @@ export async function checkAccess(
   }
 
   // Referral-invited users keep access permanently unless suspended by an admin.
+  // Only run grantBetaOnce() when grantedAt is still null (avoids a SQL write CTE on every poll/page load).
   if (row.referralCodeId) {
-    await grantBetaOnce(userId);
+    if (!row.grantedAt) await grantBetaOnce(userId);
     if (signIn) {
       await audit({
         action: "sign_in_check",
@@ -181,7 +201,7 @@ export async function checkAccess(
       updatedAt: new Date(),
     })
     .where(eq(schema.user.id, userId));
-  if (result.granted) await grantBetaOnce(userId);
+  if (result.granted && !row.grantedAt) await grantBetaOnce(userId);
 
   const newReason = result.granted ? null : result.reason;
   const changed = !row.checkedAt || row.granted !== result.granted || (row.reason ?? null) !== newReason;

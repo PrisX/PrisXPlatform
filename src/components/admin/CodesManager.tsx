@@ -288,7 +288,7 @@ export function CodesManager({
               <input
                 name="note"
                 className="field"
-                placeholder="e.g. MPR 2.2 release bonus"
+                placeholder="e.g. MPR 3.0 release bonus"
                 maxLength={200}
                 autoComplete="off"
               />

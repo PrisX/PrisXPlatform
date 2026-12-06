@@ -20,7 +20,7 @@ export type OriginOptions = {
   charts: ChartSpec[];
   rerank: string;
   seed: number | null;
-  controls?: Record<string, number> | null;
+  controls?: Record<string, number | string> | null;
 };
 
 export class OriginNotFound extends Error {}
@@ -81,7 +81,8 @@ export async function originSubmit(audio: Blob, filename: string, options: Origi
 }
 
 export async function originGet(id: string): Promise<OriginJob> {
-  const response = await call(`/jobs/${encodeURIComponent(id)}`);
+  // Short timeout: called during page loads and 4s polls; never freeze SSR for 15s when origin sleeps.
+  const response = await call(`/jobs/${encodeURIComponent(id)}`, {}, 4_000);
   return (await response.json()) as OriginJob;
 }
 

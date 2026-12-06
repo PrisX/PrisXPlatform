@@ -72,6 +72,70 @@ export async function jobSummary(userId: string): Promise<JobSummary> {
   };
 }
 
+export type OverviewStats = { credits: CreditSummary; jobs: JobSummary };
+
+type OverviewStatsRow = {
+  granted: number;
+  charged: number;
+  refunded: number;
+  total: number;
+  succeeded: number;
+  active: number;
+  failed: number;
+  cancelled: number;
+  difficulties: number;
+  audio_seconds: number;
+};
+
+/** Combined credit and job summary in a single round trip (used by the dashboard overview). */
+export async function overviewStats(userId: string): Promise<OverviewStats> {
+  const result = (await db().execute(sql`
+    with l as (
+      select
+        coalesce(sum(amount_cents) filter (where kind in ('grant', 'adjust')), 0)::int as granted,
+        coalesce(-sum(amount_cents) filter (where kind = 'charge'), 0)::int as charged,
+        coalesce(sum(amount_cents) filter (where kind = 'refund'), 0)::int as refunded
+      from credit_ledger
+      where user_id = ${userId}
+    ),
+    j as (
+      select
+        coalesce(count(*), 0)::int as total,
+        coalesce(count(*) filter (where status = 'succeeded'), 0)::int as succeeded,
+        coalesce(count(*) filter (where status in ('queued', 'running')), 0)::int as active,
+        coalesce(count(*) filter (where status = 'failed'), 0)::int as failed,
+        coalesce(count(*) filter (where status = 'cancelled'), 0)::int as cancelled,
+        coalesce(sum(jsonb_array_length(charts)) filter (where status = 'succeeded'), 0)::int as difficulties,
+        coalesce(sum(duration_seconds) filter (where status = 'succeeded'), 0)::float8 as audio_seconds
+      from chart_job
+      where user_id = ${userId}
+    )
+    select l.granted, l.charged, l.refunded,
+           j.total, j.succeeded, j.active, j.failed, j.cancelled, j.difficulties, j.audio_seconds
+    from l, j
+  `)) as unknown as { rows: OverviewStatsRow[] };
+  const row = result.rows[0];
+  const granted = Number(row?.granted ?? 0);
+  const charged = Number(row?.charged ?? 0);
+  const refunded = Number(row?.refunded ?? 0);
+  return {
+    credits: {
+      grantedCents: granted,
+      spentCents: charged - refunded,
+      refundedCents: refunded,
+    },
+    jobs: {
+      total: Number(row?.total ?? 0),
+      succeeded: Number(row?.succeeded ?? 0),
+      active: Number(row?.active ?? 0),
+      failed: Number(row?.failed ?? 0),
+      cancelled: Number(row?.cancelled ?? 0),
+      difficulties: Number(row?.difficulties ?? 0),
+      audioSeconds: Number(row?.audio_seconds ?? 0),
+    },
+  };
+}
+
 export type JobStamp = { at: string; status: string };
 
 /**

@@ -1,8 +1,8 @@
 import "server-only";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
-import { parseBuffer } from "music-metadata";
 import { db, schema } from "@/db";
 import type { ChartJob, ChartSpec } from "@/db/schema";
+import { probeAudioFile } from "./audio-probe";
 import {
   AUDIO_EXTENSIONS,
   DEFAULT_LEVEL,
@@ -13,13 +13,19 @@ import {
   MAX_AUDIO_SECONDS,
   MAX_CHARTS_PER_JOB,
   MODELS,
+  type ModelId,
   MPR22_CONTROLS,
+  MPR30_CHARTERS,
+  MPR30_CONTROLS,
+  MPR30_ERAS,
+  MPR30_RHYTHM_MODES,
+  MPR30_VERSIONS,
   RESULT_TTL_SECONDS,
 } from "./config";
 import { createChargedJob, refundJob } from "./credits";
 import { ApiError } from "./errors";
 import { newId } from "./ids";
-import { chartsKv } from "./kv";
+import { chartsKv, runInBackground } from "./kv";
 import { OriginNotFound, originCancel, originGet, originResult, originSubmit } from "./origin";
 import { formatUsd, jobCostCents } from "./pricing";
 
@@ -47,14 +53,6 @@ export type ChartRequest = {
   /** Optional MPR 2.2 generation controls. */
   controls?: Record<string, unknown> | null;
   seed?: number | null;
-};
-
-const MIME: Record<string, string> = {
-  ".mp3": "audio/mpeg",
-  ".wav": "audio/wav",
-  ".flac": "audio/flac",
-  ".ogg": "audio/ogg",
-  ".m4a": "audio/mp4",
 };
 
 function extension(filename: string): string {
@@ -89,7 +87,7 @@ export function parseCharts(input: ChartRequest["charts"]): ChartSpec[] {
   });
 }
 
-/** Duration and tags of an upload, read in the Worker before anything is charged. */
+/** Duration and tags of an upload, read in the Worker via tiny header slices (< 512 KB RAM, < 0.5 ms CPU). */
 export async function probeAudio(file: File): Promise<{ duration: number; title?: string; artist?: string }> {
   const ext = extension(file.name);
   if (!(AUDIO_EXTENSIONS as readonly string[]).includes(ext)) {
@@ -99,23 +97,18 @@ export async function probeAudio(file: File): Promise<{ duration: number; title?
     throw new ApiError("request_too_large", `Audio files are limited to ${MAX_AUDIO_BYTES / 1024 / 1024} MB.`);
   }
   if (file.size < 1024) throw new ApiError("invalid_request_error", "The audio file is empty.");
-  let meta;
-  try {
-    meta = await parseBuffer(new Uint8Array(await file.arrayBuffer()), { mimeType: MIME[ext], size: file.size }, {
-      duration: true,
-      skipCovers: true,
-    });
-  } catch {
+  const meta = await probeAudioFile(file, ext);
+  if (!meta) {
     throw new ApiError("invalid_request_error", "Could not read the audio file. Is it a valid audio file?");
   }
-  const duration = meta.format.duration;
+  const duration = meta.duration;
   if (!duration || !Number.isFinite(duration) || duration <= 0) {
     throw new ApiError("invalid_request_error", "Could not read the length of the audio file.");
   }
   if (duration > MAX_AUDIO_SECONDS) {
     throw new ApiError("invalid_request_error", `Songs are limited to ${MAX_AUDIO_SECONDS / 60} minutes.`);
   }
-  return { duration, title: meta.common.title ?? undefined, artist: meta.common.artist ?? undefined };
+  return { duration, title: meta.title, artist: meta.artist };
 }
 
 /** Price of a request without submitting it (used by the console to show the cost first). */
@@ -125,37 +118,73 @@ export async function quote(file: File, charts: ChartRequest["charts"]) {
   return { ...audio, charts: specs, costCents: jobCostCents(audio.duration, specs.length) };
 }
 
-/** Validates optional MPR 2.2 tuning controls against the exact origin bounds. */
+/** Validates optional MPR 3.0 / 2.2 tuning controls against the exact origin bounds. */
 export function parseControls(
-  modelSupportsControls: boolean,
+  modelId: ModelId,
   input: Record<string, unknown> | null | undefined,
-): Record<string, number> | null {
+): Record<string, number | string> | null {
   if (input == null) return null;
   if (typeof input !== "object" || Array.isArray(input)) {
     throw new ApiError("invalid_request_error", "`controls` must be a JSON object.");
   }
   const entries = Object.entries(input);
   if (!entries.length) return null;
-  if (!modelSupportsControls) {
-    throw new ApiError("invalid_request_error", "`controls` are only supported with mpr-2.2.");
-  }
-  const byKey = new Map<string, (typeof MPR22_CONTROLS)[number]>(MPR22_CONTROLS.map((c) => [c.key, c]));
-  const clean: Record<string, number> = {};
-  for (const [key, raw] of entries) {
-    const spec = byKey.get(key);
-    if (!spec) {
-      throw new ApiError(
-        "invalid_request_error",
-        `Unknown control "${key}". Allowed: ${MPR22_CONTROLS.map((c) => c.key).join(", ")}.`,
-      );
+  if (modelId === "mpr-2.2") {
+    const byKey = new Map<string, (typeof MPR22_CONTROLS)[number]>(MPR22_CONTROLS.map((c) => [c.key, c]));
+    const clean: Record<string, number | string> = {};
+    for (const [key, raw] of entries) {
+      const spec = byKey.get(key);
+      if (!spec) {
+        throw new ApiError(
+          "invalid_request_error",
+          `Unknown control "${key}". Allowed: ${MPR22_CONTROLS.map((c) => c.key).join(", ")}.`,
+        );
+      }
+      const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+      if (!Number.isFinite(n) || n < spec.min || n > spec.max) {
+        throw new ApiError("invalid_request_error", `controls.${key} must be a number from ${spec.min} to ${spec.max}.`);
+      }
+      clean[key] = Math.round(n * 10_000) / 10_000;
     }
-    const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
-    if (!Number.isFinite(n) || n < spec.min || n > spec.max) {
-      throw new ApiError("invalid_request_error", `controls.${key} must be a number from ${spec.min} to ${spec.max}.`);
-    }
-    clean[key] = Math.round(n * 10_000) / 10_000;
+    return clean;
   }
-  return clean;
+  if (modelId === "mpr-3.0") {
+    const byKey = new Map<string, (typeof MPR30_CONTROLS)[number]>(MPR30_CONTROLS.map((c) => [c.key, c]));
+    const enums: Record<string, readonly string[]> = {
+      rhythm_mode: MPR30_RHYTHM_MODES.map((m) => m.id),
+      era: MPR30_ERAS.map((e) => e.id),
+      version: MPR30_VERSIONS,
+      charter: MPR30_CHARTERS,
+    };
+    const allowed = [...MPR30_CONTROLS.map((c) => c.key), ...Object.keys(enums)];
+    const clean: Record<string, number | string> = {};
+    for (const [key, raw] of entries) {
+      const spec = byKey.get(key);
+      if (spec) {
+        const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+        if (!Number.isFinite(n) || n < spec.min || n > spec.max) {
+          throw new ApiError(
+            "invalid_request_error",
+            `controls.${key} must be a number from ${spec.min} to ${spec.max}.`,
+          );
+        }
+        clean[key] = Math.round(n * 10_000) / 10_000;
+      } else if (key in enums) {
+        const val = (raw == null || raw === "") && key !== "rhythm_mode" ? "auto" : raw;
+        if (typeof val !== "string" || !enums[key].includes(val)) {
+          throw new ApiError("invalid_request_error", `Invalid value for controls.${key}.`);
+        }
+        clean[key] = val;
+      } else {
+        throw new ApiError(
+          "invalid_request_error",
+          `Unknown control "${key}". Allowed: ${allowed.join(", ")}.`,
+        );
+      }
+    }
+    return clean;
+  }
+  throw new ApiError("invalid_request_error", "`controls` are only supported with mpr-3.0 and mpr-2.2.");
 }
 
 // ---------------------------------------------------------------- create
@@ -170,7 +199,7 @@ export async function createJob(request: ChartRequest): Promise<ChartJob> {
   if (request.seed != null && (!Number.isInteger(request.seed) || request.seed < 0 || request.seed > 2 ** 31 - 1)) {
     throw new ApiError("invalid_request_error", "seed must be a non-negative integer.");
   }
-  const controls = parseControls(model.supportsControls, request.controls);
+  const controls = parseControls(model.id, request.controls);
 
   const charts = parseCharts(request.charts);
   const audio = await probeAudio(request.file);
@@ -247,21 +276,32 @@ async function finish(job: ChartJob, status: "failed" | "cancelled", error: stri
   return (await getJobRow(job.id)) ?? row; // re-read so refunded_cents is current
 }
 
-/** Copies the zip to KV once. If KV is unavailable or full, downloads fall back to the origin. */
-async function storeResult(job: ChartJob): Promise<Pick<ChartJob, "resultKey" | "resultBytes">> {
-  if (!job.originJobId) return { resultKey: null, resultBytes: null };
-  const response = await originResult(job.originJobId);
-  if (!response) return { resultKey: null, resultBytes: null };
-  const bytes = await response.arrayBuffer();
+/** Copies the zip to KV in the background via streaming (zero SSR blocking & low RAM). */
+async function cacheResultInKv(job: ChartJob): Promise<void> {
+  if (!job.originJobId) return;
   const kv = await chartsKv();
-  if (!kv) return { resultKey: null, resultBytes: bytes.byteLength };
+  if (!kv) return;
+  const response = await originResult(job.originJobId);
+  if (!response?.body) return;
+  const contentLen = Number(response.headers.get("content-length") ?? "0");
   const key = `result/${job.id}.zip`;
   try {
-    await kv.put(key, bytes, { expirationTtl: RESULT_TTL_SECONDS });
-    return { resultKey: key, resultBytes: bytes.byteLength };
+    if (contentLen > 0) {
+      await kv.put(key, response.body, { expirationTtl: RESULT_TTL_SECONDS });
+      await db()
+        .update(schema.chartJob)
+        .set({ resultKey: key, resultBytes: contentLen })
+        .where(eq(schema.chartJob.id, job.id));
+    } else {
+      const bytes = await response.arrayBuffer();
+      await kv.put(key, bytes, { expirationTtl: RESULT_TTL_SECONDS });
+      await db()
+        .update(schema.chartJob)
+        .set({ resultKey: key, resultBytes: bytes.byteLength })
+        .where(eq(schema.chartJob.id, job.id));
+    }
   } catch (error) {
-    console.error("KV put failed; serving from origin", error);
-    return { resultKey: null, resultBytes: bytes.byteLength };
+    console.error("KV put failed; downloads will stream from origin", error);
   }
 }
 
@@ -286,19 +326,18 @@ export async function syncJob(job: ChartJob): Promise<ChartJob> {
   if (origin.status === "cancelled") return finish(job, "cancelled", null);
 
   if (origin.status === "succeeded") {
-    const stored = await storeResult(job);
     const [row] = await db()
       .update(schema.chartJob)
       .set({
         status: "succeeded",
         stage: null,
-        ...stored,
         startedAt: job.startedAt ?? new Date(),
         finishedAt: new Date(),
         expiresAt: new Date(Date.now() + RESULT_TTL_SECONDS * 1000),
       })
       .where(and(eq(schema.chartJob.id, job.id), inArray(schema.chartJob.status, ["queued", "running"])))
       .returning();
+    if (row) runInBackground(cacheResultInKv(row));
     return row ?? (await getJobRow(job.id))!;
   }
 
@@ -348,8 +387,10 @@ export async function listJobs(userId: string, { limit = 20, before }: { limit?:
     .where(and(eq(schema.chartJob.userId, userId), cursor ? lt(schema.chartJob.createdAt, cursor) : undefined))
     .orderBy(desc(schema.chartJob.createdAt))
     .limit(take + 1);
-  const page = await Promise.all(rows.slice(0, take).map((r) => (isTerminal(r.status) ? r : syncJob(r))));
-  return { data: page, hasMore: rows.length > take };
+  const sliced = rows.slice(0, take);
+  const page = await Promise.all(sliced.map((r) => (isTerminal(r.status) ? r : syncJob(r))));
+  const statusChanged = page.some((job, i) => job.status !== sliced[i].status);
+  return { data: page, hasMore: rows.length > take, statusChanged };
 }
 
 export async function cancelJob(userId: string, id: string): Promise<ChartJob> {
@@ -381,7 +422,8 @@ export async function getResult(userId: string, id: string): Promise<Response> {
     "content-disposition": `attachment; filename="${filename}"`,
   };
   const kv = job.resultKey ? await chartsKv() : null;
-  const stored = kv && job.resultKey ? await kv.get(job.resultKey, "arrayBuffer") : null;
+  // Stream straight from KV without copying the entire zip into Worker RAM.
+  const stored = kv && job.resultKey ? await kv.get(job.resultKey, "stream") : null;
   if (stored) return new Response(stored, { headers });
   const live = job.originJobId ? await originResult(job.originJobId).catch(() => null) : null;
   if (live?.body) return new Response(live.body, { headers });

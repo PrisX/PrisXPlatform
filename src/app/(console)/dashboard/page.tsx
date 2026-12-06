@@ -17,7 +17,7 @@ import { listApiKeys } from "@/lib/apikeys";
 import { listJobs, serializeJob } from "@/lib/jobs";
 import { formatUsd } from "@/lib/pricing";
 import { apiBase, currentUser } from "../current-user";
-import { creditSummary, jobSummary, recentJobStamps } from "../queries";
+import { overviewStats, recentJobStamps } from "../queries";
 import styles from "./dashboard.module.css";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -96,14 +96,14 @@ function minutes(seconds: number) {
 
 export default async function DashboardPage() {
   const user = await currentUser();
-  // listJobs() syncs unfinished jobs with the origin first, so the counts below are current.
-  const { data } = await listJobs(user.id, { limit: 5 });
-  const [credits, jobs, stamps, keys] = await Promise.all([
-    creditSummary(user.id),
-    jobSummary(user.id),
+  const [{ data, statusChanged }, initialStats, stamps, keys] = await Promise.all([
+    listJobs(user.id, { limit: 5 }),
+    overviewStats(user.id),
     recentJobStamps(user.id, ACTIVITY_DAYS),
     listApiKeys(user.id),
   ]);
+  // Re-read counts only if listJobs() settled/changed an active job during sync; otherwise 1 round trip.
+  const { credits, jobs } = statusChanged ? await overviewStats(user.id) : initialStats;
   // The quick start leads for people who haven't called the API yet; once a key has been used it folds away.
   const usedApi = keys.some((k) => k.lastUsedAt);
   const recent = data.map((job) => serializeJob(job, apiBase()));
@@ -116,33 +116,33 @@ export default async function DashboardPage() {
       key: "mpr",
       name: model.name,
       chip: "Default",
-      tags: ["Audio → chart", "maimai DX", "6 tuning knobs"],
-      note: "Recommended pairing on the platform. Songs up to " + MAX_AUDIO_SECONDS / 60 + " minutes.",
+      tags: ["Audio → chart", "maimai DX", "Locked & Joint"],
+      note: "Flagship pairing on the platform (198M trained params). Songs up to " + MAX_AUDIO_SECONDS / 60 + " minutes.",
       motif: "ring",
       tone: "sky",
     },
     {
       key: "aria",
-      name: "Aria Next v3",
-      tags: ["Timing", "RoFormer vocals"],
-      note: "Listens with Mel-Band-RoFormer clean vocal separation and predicts when notes happen.",
+      name: "Aria 4.1 + 4.0 v2",
+      tags: ["Timing", "200 Hz transients"],
+      note: "Ensemble onset listener combining 5 ms short-window transients, Mel-Band-RoFormer vocals, and climax curves.",
       motif: "wave",
       tone: "lilac",
     },
     {
       key: "sonata",
-      name: "Embodied Sonata Next v2",
-      tags: ["Notes", "Two-hand field"],
-      note: "Writes taps, holds, slides and touch notes while tracking both hands causally at every step.",
+      name: "Embodied Sonata 3.0",
+      tags: ["98.6M", "88-dim HandCanvasV2"],
+      note: "Writes taps, holds, slides and touch notes while tracking both hands, inner-ring safety, and 2D screen balance.",
       motif: "simai",
       tone: "coral",
     },
     {
       key: "legacy",
-      name: "MPR 2.0",
-      chip: "Legacy",
-      tags: ["Selectable", "HandSim 2.0 opt-in"],
-      note: "Previous release kept available for comparison, with optional experimental HandSim 2.0 reranking.",
+      name: "MPR 2.2 & 2.0",
+      chip: "Selectable",
+      tags: ["Previous & Legacy", "Comparison"],
+      note: "Earlier releases stay selectable in Playground and API, with HandSim 2.0 reranking on MPR 2.0.",
       motif: "hands",
       tone: "moss",
     },

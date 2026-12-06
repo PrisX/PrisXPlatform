@@ -191,11 +191,11 @@ export default async function AdminOverviewPage() {
                   <tr key={job.id}>
                     <td>
                       <span className={c.rowTitle}>
-                        <Link href={`/admin/jobs/${job.id}`}>{job.title}</Link>
+                        <Link href={`/admin/jobs/${job.id}`} prefetch={false}>{job.title}</Link>
                       </span>
                     </td>
                     <td className={c.nowrap}>
-                      <Link href={`/admin/users/${job.userId}`} className={styles.link}>
+                      <Link href={`/admin/users/${job.userId}`} prefetch={false} className={styles.link}>
                         {job.userName ?? "Deleted user"}
                       </Link>
                     </td>

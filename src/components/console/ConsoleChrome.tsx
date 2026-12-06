@@ -115,6 +115,7 @@ function NavSections({ onNavigate, isAdmin }: { onNavigate?: () => void; isAdmin
                 <li key={href}>
                   <Link
                     href={href}
+                    prefetch={false}
                     className={styles.navLink}
                     aria-current={active ? "page" : undefined}
                     onClick={onNavigate}
@@ -150,7 +151,7 @@ function UserBlock({ user }: { user: ChromeUser }) {
 
 function BalancePill({ user, onClick }: { user: ChromeUser; onClick?: () => void }) {
   return (
-    <Link href="/billing" className={styles.balance} onClick={onClick} aria-label={`$${user.balance} credits left. Open Credits`}>
+    <Link href="/billing" prefetch={false} className={styles.balance} onClick={onClick} aria-label={`$${user.balance} credits left. Open Credits`}>
       <span className="num">${user.balance}</span>
       <span className={styles.balanceWord}>credits</span>
     </Link>
@@ -208,7 +209,7 @@ export function ConsoleChrome({
 
       <aside className={styles.sidebar} aria-label="Console">
         <div className={styles.sideHead}>
-          <Link href="/dashboard" className={styles.home} aria-label="PrisX AI Platform, overview">
+          <Link href="/dashboard" prefetch={false} className={styles.home} aria-label="PrisX AI Platform, overview">
             <Wordmark />
             <span className={styles.homeRest}>Platform</span>
           </Link>
@@ -223,7 +224,7 @@ export function ConsoleChrome({
 
       {/* Narrow screens */}
       <header className={styles.topbar} data-open={open || undefined}>
-        <Link href="/dashboard" className={styles.home} aria-label="PrisX AI Platform, overview" onClick={() => setOpen(false)}>
+        <Link href="/dashboard" prefetch={false} className={styles.home} aria-label="PrisX AI Platform, overview" onClick={() => setOpen(false)}>
           <Wordmark />
           <span className={styles.homeRest}>Platform</span>
         </Link>

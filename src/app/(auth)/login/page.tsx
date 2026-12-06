@@ -41,7 +41,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
         <h1 className={styles.title} id="login-title">
           <span className="hl-lead">Sign in to chart a song.</span>
-          <span className="hl-rest"> MPR 2.2 turns audio into a maimai DX chart.</span>
+          <span className="hl-rest"> MPR 3.0 Maestro turns audio into a maimai DX chart.</span>
         </h1>
 
         <div className={styles.notice}>

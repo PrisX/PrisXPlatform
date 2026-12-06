@@ -196,7 +196,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
                     <td className={c.muted}>{row.note ?? "—"}</td>
                     <td>
                       {row.jobId ? (
-                        <Link href={`/admin/jobs/${row.jobId}`} className={styles.idLink}>
+                        <Link href={`/admin/jobs/${row.jobId}`} prefetch={false} className={styles.idLink}>
                           <code className={c.mono}>{row.jobId}</code>
                         </Link>
                       ) : (

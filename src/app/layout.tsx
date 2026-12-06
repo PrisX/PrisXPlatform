@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "PrisX AI Platform. Chart a song, with MPR 2.2." }],
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "PrisX AI Platform. Chart a song, with MPR 3.0." }],
   },
   twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION, images: ["/og.png"] },
 };

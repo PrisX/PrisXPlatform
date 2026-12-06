@@ -39,7 +39,7 @@ export function JobsTable({ jobs, caption, showUser = false }: { jobs: Row[]; ca
             <tr key={job.id}>
               <td data-cell="title">
                 <span className={c.rowTitle}>
-                  <Link href={`/admin/jobs/${job.id}`}>{job.title}</Link>
+                  <Link href={`/admin/jobs/${job.id}`} prefetch={false}>{job.title}</Link>
                   <span className={c.rowSub}>{job.artist ?? job.stage ?? job.filename}</span>
                 </span>
               </td>
