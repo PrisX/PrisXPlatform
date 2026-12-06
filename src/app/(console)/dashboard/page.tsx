@@ -118,8 +118,8 @@ export default async function DashboardPage() {
       chip: "Default",
       tags: ["Audio → chart", "maimai DX", "Locked & Joint"],
       note: "Flagship pairing on the platform (198M trained params). Songs up to " + MAX_AUDIO_SECONDS / 60 + " minutes.",
-      motif: "ring",
-      tone: "sky",
+      motif: "maestro",
+      tone: "coral",
     },
     {
       key: "aria",
@@ -127,7 +127,7 @@ export default async function DashboardPage() {
       tags: ["Timing", "200 Hz transients"],
       note: "Ensemble onset listener combining 5 ms short-window transients, Mel-Band-RoFormer vocals, and climax curves.",
       motif: "wave",
-      tone: "lilac",
+      tone: "sky",
     },
     {
       key: "sonata",
@@ -135,7 +135,7 @@ export default async function DashboardPage() {
       tags: ["98.6M", "88-dim HandCanvasV2"],
       note: "Writes taps, holds, slides and touch notes while tracking both hands, inner-ring safety, and 2D screen balance.",
       motif: "simai",
-      tone: "coral",
+      tone: "lilac",
     },
     {
       key: "legacy",

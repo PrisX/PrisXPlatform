@@ -23,9 +23,9 @@ export default async function PlaygroundPage() {
         lede="Upload audio, choose difficulties and levels, and MPR 3.0 Maestro writes a simai chart for each one. Switch between Locked Precision and Expressive Joint, steer era or charter style, or compare with MPR 2.2 and 2.0 anytime. You'll see the cost in credits before anything is charged."
       />
       <div className={styles.strip} aria-hidden="true">
-        <ArtPanel motif="wave" tone="lilac" id="pg-audio" />
-        <ArtPanel motif="ring" tone="sky" id="pg-model" className={styles.stripMid} />
-        <ArtPanel motif="simai" tone="coral" id="pg-chart" />
+        <ArtPanel motif="wave" tone="sky" id="pg-audio" />
+        <ArtPanel motif="maestro" tone="coral" id="pg-model" className={styles.stripMid} />
+        <ArtPanel motif="simai" tone="saffron" id="pg-chart" />
       </div>
       <Playground initialJob={activeJob} balanceCents={user.balanceCents} />
     </>
