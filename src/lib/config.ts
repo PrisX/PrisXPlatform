@@ -51,262 +51,6 @@ export const DEFAULT_LEVEL: Record<Difficulty, number> = {
 };
 
 /**
- * Player-tunable generation controls for MPR 3.0 "Maestro".
- * Bounds and recommended defaults match `mpr_service.py` on the origin 1:1.
- */
-export const MPR30_CONTROLS = [
-  {
-    key: "inner_muri_penalty",
-    label: "Inner-ring comfort",
-    short: "Anti-inner-muri guard (tap/hold)",
-    description:
-      "Discourages awkward taps/holds inside active slide paths without suppressing slides. 0.55 is the Gold sweet spot; lower allows denser classic inner-ring patterns.",
-    lowLabel: "Classic / dense",
-    highLabel: "Ultra-clean hands",
-    default: 0.55,
-    min: 0.0,
-    max: 1.5,
-    step: 0.05,
-  },
-  {
-    key: "prior_logit_bias",
-    label: "Note density",
-    short: "Overall note volume",
-    description:
-      "Controls how densely the chart follows the audio in both Locked Precision and Expressive Joint modes. Raise for denser phrasing; lower for breathing room.",
-    lowLabel: "Lighter",
-    highLabel: "Denser",
-    default: 1.1,
-    min: 0.2,
-    max: 1.8,
-    step: 0.05,
-  },
-  {
-    key: "type_prior_scale",
-    label: "Slides & DX touch",
-    short: "Note-type expressiveness",
-    description:
-      "Adjusts how eagerly Sonata 3.0 places slides, double-slides, holds, breaks and DX touch notes instead of plain taps.",
-    lowLabel: "More taps",
-    highLabel: "More slides & touch",
-    default: 1.5,
-    min: 0.5,
-    max: 2.5,
-    step: 0.1,
-  },
-  {
-    key: "tap_jack_penalty",
-    label: "Jack guard",
-    short: "Fast same-button protection",
-    description:
-      "Discourages rapid consecutive taps on the exact same button. Higher enforces alternating two-hand flow; 0 allows raw jacks.",
-    lowLabel: "Allow jacks",
-    highLabel: "Strict alternating",
-    default: 0.9,
-    min: 0.0,
-    max: 1.8,
-    step: 0.1,
-  },
-  {
-    key: "rhythm_temperature",
-    label: "Rhythm variety",
-    short: "Syncopation in Joint mode",
-    description:
-      "Controls rhythmic freedom in Expressive Joint mode. Lower stays tight to Aria 4.1's beat structure; higher allows freer syncopation.",
-    lowLabel: "Tighter",
-    highLabel: "Freer",
-    default: 0.82,
-    min: 0.55,
-    max: 1.15,
-    step: 0.02,
-  },
-  {
-    key: "climax_gain",
-    label: "Chorus climax contrast",
-    short: "Self-predicted Δlevel wave",
-    description:
-      "Amplifies dynamic contrast between calm verses and high-energy choruses using Aria 4.1's bar-level intensity curve. 0 keeps natural pure-audio balance.",
-    lowLabel: "Natural",
-    highLabel: "Dramatic climax",
-    default: 0.0,
-    min: 0.0,
-    max: 1.5,
-    step: 0.1,
-  },
-  {
-    key: "cfg_scale",
-    label: "Style guidance (CFG)",
-    short: "Era / charter adherence",
-    description:
-      "Classifier-free guidance strength for Sonata 3.0. Keep at 1.0 for pure audio; raise to 1.2–1.5 when steering toward a specific Era, Version, or Official Charter.",
-    lowLabel: "Subtle",
-    highLabel: "Strong style",
-    default: 1.0,
-    min: 0.8,
-    max: 2.0,
-    step: 0.05,
-  },
-] as const;
-
-export type Mpr30NumericControlKey = (typeof MPR30_CONTROLS)[number]["key"];
-
-export const MPR30_RHYTHM_MODES = [
-  {
-    id: "locked",
-    label: "Locked Precision",
-    note: "Zero rhythm leak from Aria 4.1 + 4.0 v2, 0% infeasible, sharpest 16th streams & double-slides.",
-  },
-  {
-    id: "joint",
-    label: "Expressive Joint",
-    note: "Full autoregressive rhythm phrasing, longest 16th streams, official-matched NPS & ultra-clean touch.",
-  },
-] as const;
-export type Mpr30RhythmMode = (typeof MPR30_RHYTHM_MODES)[number]["id"];
-
-export const MPR30_ERAS = [
-  { id: "auto", label: "Auto (Pure Audio)" },
-  { id: "shin_chou_geki", label: "真超檄 · maimai ~ GreeN+" },
-  { id: "orange_pink", label: "橙桃 · ORANGE ~ PiNK+" },
-  { id: "murasaki_finale", label: "紫白雪輝 · MURASAKi ~ FiNALE" },
-  { id: "dx_splash", label: "熊華爽煌 · DX ~ Splash+" },
-  { id: "universe_festival", label: "宙星祭祝 · UNiVERSE ~ FESTiVAL+" },
-  { id: "modern_dx", label: "双宴鏡彩圓+ · BUDDiES ~ CiRCLE+" },
-] as const;
-export type Mpr30Era = (typeof MPR30_ERAS)[number]["id"];
-
-export const MPR30_VERSIONS = [
-  "auto",
-  "00 maimai",
-  "01 PLUS",
-  "02 GreeN",
-  "03 GreeN PLUS",
-  "04 ORANGE",
-  "05 ORANGE PLUS",
-  "06 PiNK",
-  "07 PiNK PLUS",
-  "08 MURASAKi",
-  "09 MURASAKi PLUS",
-  "10 MiLK",
-  "11 MiLK PLUS",
-  "12 FiNALE",
-  "13 DX",
-  "14 DX PLUS",
-  "15 Splash",
-  "16 Splash PLUS",
-  "17 UNiVERSE",
-  "18 UNiVERSE PLUS",
-  "19 FESTiVAL",
-  "20 FESTiVAL PLUS",
-  "21 BUDDiES",
-  "22 BUDDiES PLUS",
-  "23 PRiSM",
-  "24 PRiSM PLUS",
-  "25 CiRCLE",
-  "26 CiRCLE PLUS",
-] as const;
-export type Mpr30Version = (typeof MPR30_VERSIONS)[number];
-
-export const MPR30_CHARTERS = [
-  "auto",
-  "はっぴー",
-  "サファ太",
-  "Jack",
-  "Luxizhel",
-  "某S氏",
-  "mai-Star",
-  "小鳥遊さん",
-  "譜面-100号",
-  "鳩ホルダー",
-  "翠楼屋",
-  "ロシェ@ペンギン",
-  "ニャイン",
-  "シチミヘルツ",
-  "rioN",
-  "ぴちネコ",
-  "隅田川星人",
-  "アマリリス",
-  "華火職人",
-  "玉子豆腐",
-  "緑風 犬三郎",
-  "じゃこレモン",
-  "LabiLabi",
-  "チャン@DP皆伝",
-  "Techno Kitchen",
-  "カマボコ君",
-  "みそかつ侍",
-  "Revo@LC",
-  "しろいろ",
-  "maimai TEAM",
-  "すきやき奉行",
-] as const;
-export type Mpr30Charter = (typeof MPR30_CHARTERS)[number];
-
-export type Mpr30ChartControls = Record<Mpr30NumericControlKey, number> & {
-  rhythm_mode: Mpr30RhythmMode;
-  era: Mpr30Era;
-  version: Mpr30Version;
-  charter: Mpr30Charter;
-};
-
-export const MPR30_CONTROL_DEFAULTS: Mpr30ChartControls = {
-  rhythm_mode: "locked",
-  inner_muri_penalty: 0.55,
-  prior_logit_bias: 1.1,
-  type_prior_scale: 1.5,
-  tap_jack_penalty: 0.9,
-  rhythm_temperature: 0.82,
-  climax_gain: 0.0,
-  cfg_scale: 1.0,
-  era: "auto",
-  version: "auto",
-  charter: "auto",
-};
-
-export const MPR30_PRESETS: readonly {
-  id: string;
-  label: string;
-  note: string;
-  values: Mpr30ChartControls;
-}[] = [
-  {
-    id: "gold-precision",
-    label: "Gold Precision",
-    note: "Verified MPR 3.0 flagship default: 0% infeasible, crisp onset lock & expressive slides.",
-    values: { ...MPR30_CONTROL_DEFAULTS },
-  },
-  {
-    id: "expressive-flow",
-    label: "Expressive Flow",
-    note: "Joint autoregressive rhythm mode with longer 16th streams and official-matched density.",
-    values: {
-      ...MPR30_CONTROL_DEFAULTS,
-      rhythm_mode: "joint",
-    },
-  },
-  {
-    id: "extra-slides",
-    label: "Extra Slides",
-    note: "Boosts slide & DX touch variety with a lighter inner-ring guard for rich star choreography.",
-    values: {
-      ...MPR30_CONTROL_DEFAULTS,
-      inner_muri_penalty: 0.25,
-      type_prior_scale: 1.9,
-    },
-  },
-  {
-    id: "chorus-climax",
-    label: "Chorus Climax",
-    note: "Adds Aria 4.1 bar-level climax contrast so drops and choruses hit noticeably harder.",
-    values: {
-      ...MPR30_CONTROL_DEFAULTS,
-      climax_gain: 0.7,
-      prior_logit_bias: 1.2,
-    },
-  },
-] as const;
-
-/**
  * Player-tunable generation controls for MPR 2.2.
  * Bounds and recommended defaults match `mpr_service.py` on the origin 1:1.
  */
@@ -393,16 +137,6 @@ export const MPR22_CONTROLS = [
 
 export type ControlKey = (typeof MPR22_CONTROLS)[number]["key"];
 export type ChartControls = Record<ControlKey, number>;
-export type AnyChartControls = Record<string, number | string>;
-
-export const ALL_CONTROL_LABELS: Record<string, string> = {
-  ...Object.fromEntries(MPR22_CONTROLS.map((c) => [c.key, c.label])),
-  ...Object.fromEntries(MPR30_CONTROLS.map((c) => [c.key, c.label])),
-  rhythm_mode: "Rhythm mode",
-  era: "Era",
-  version: "Version",
-  charter: "Charter",
-};
 
 export const MPR22_CONTROL_DEFAULTS: ChartControls = {
   prior_logit_bias: 1.1,
@@ -467,26 +201,15 @@ export const MPR22_PRESETS: readonly {
 ] as const;
 
 /**
- * Models offered by the API. MPR 3.0 Maestro is the new flagship default; MPR 2.2 and MPR 2.0 remain selectable.
+ * Models offered by the API. MPR 2.2 is the new default; MPR 2.0 remains selectable for comparison.
  */
 export const MODELS = [
   {
-    id: "mpr-3.0",
-    name: "MPR 3.0 Maestro",
-    badge: "Flagship",
-    description:
-      "Aria 4.1 + 4.0 v2 ensemble (200 Hz transients + RoFormer) paired with Embodied Sonata 3.0 Flagship (98.6M, 88-dim HandCanvasV2, Locked/Joint rhythm & Era/Charter controls).",
-    components: { aria: "4.1+4.0v2", sonata: "3.0-flagship-98m" },
-    rerank: ["none"] as const,
-    defaultRerank: "none" as const,
-    supportsControls: true,
-  },
-  {
     id: "mpr-2.2",
     name: "MPR 2.2",
-    badge: "Previous",
+    badge: "Recommended",
     description:
-      "Aria Next v3 (Mel-Band-RoFormer vocals, 49M) paired with Embodied Sonata Next v2 (causal two-hand comfort field, 55M) and tunable chart controls.",
+      "Aria Next v3 (Mel-Band-RoFormer vocals, 49M) paired with Embodied Sonata Next v2 (built-in causal two-hand comfort field, 55M) and tunable chart controls.",
     components: { aria: "next-v3-soup", sonata: "next-v2" },
     rerank: ["none"] as const,
     defaultRerank: "none" as const,
@@ -506,6 +229,6 @@ export const MODELS = [
 ] as const;
 export type ModelId = (typeof MODELS)[number]["id"];
 export type Rerank = "none" | "handsim2";
-export const DEFAULT_MODEL: ModelId = "mpr-3.0";
+export const DEFAULT_MODEL: ModelId = "mpr-2.2";
 
 export const KEY_PREFIX = "prx-";

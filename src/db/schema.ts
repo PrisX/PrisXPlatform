@@ -145,7 +145,7 @@ export const chartJob = pgTable(
     audioBytes: integer("audio_bytes").notNull(),
     durationSeconds: real("duration_seconds").notNull(),
     charts: jsonb("charts").$type<ChartSpec[]>().notNull(),
-    /** Optional MPR 3.0 / 2.2 decoding controls (null when defaults or mpr-2.0). */
+    /** Optional MPR 2.2 decoding controls (null when defaults or mpr-2.0). */
     controls: jsonb("controls").$type<Record<string, number | string> | null>(),
     seed: integer("seed"),
     costCents: integer("cost_cents").notNull(),

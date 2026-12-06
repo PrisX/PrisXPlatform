@@ -15,11 +15,6 @@ import {
   MODELS,
   type ModelId,
   MPR22_CONTROLS,
-  MPR30_CHARTERS,
-  MPR30_CONTROLS,
-  MPR30_ERAS,
-  MPR30_RHYTHM_MODES,
-  MPR30_VERSIONS,
   RESULT_TTL_SECONDS,
 } from "./config";
 import { createChargedJob, refundJob } from "./credits";
@@ -118,73 +113,37 @@ export async function quote(file: File, charts: ChartRequest["charts"]) {
   return { ...audio, charts: specs, costCents: jobCostCents(audio.duration, specs.length) };
 }
 
-/** Validates optional MPR 3.0 / 2.2 tuning controls against the exact origin bounds. */
+/** Validates optional MPR 2.2 tuning controls against the exact origin bounds. */
 export function parseControls(
   modelId: ModelId,
   input: Record<string, unknown> | null | undefined,
-): Record<string, number | string> | null {
+): Record<string, number> | null {
   if (input == null) return null;
   if (typeof input !== "object" || Array.isArray(input)) {
     throw new ApiError("invalid_request_error", "`controls` must be a JSON object.");
   }
   const entries = Object.entries(input);
   if (!entries.length) return null;
-  if (modelId === "mpr-2.2") {
-    const byKey = new Map<string, (typeof MPR22_CONTROLS)[number]>(MPR22_CONTROLS.map((c) => [c.key, c]));
-    const clean: Record<string, number | string> = {};
-    for (const [key, raw] of entries) {
-      const spec = byKey.get(key);
-      if (!spec) {
-        throw new ApiError(
-          "invalid_request_error",
-          `Unknown control "${key}". Allowed: ${MPR22_CONTROLS.map((c) => c.key).join(", ")}.`,
-        );
-      }
-      const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
-      if (!Number.isFinite(n) || n < spec.min || n > spec.max) {
-        throw new ApiError("invalid_request_error", `controls.${key} must be a number from ${spec.min} to ${spec.max}.`);
-      }
-      clean[key] = Math.round(n * 10_000) / 10_000;
-    }
-    return clean;
+  if (modelId !== "mpr-2.2") {
+    throw new ApiError("invalid_request_error", "`controls` are only supported with mpr-2.2.");
   }
-  if (modelId === "mpr-3.0") {
-    const byKey = new Map<string, (typeof MPR30_CONTROLS)[number]>(MPR30_CONTROLS.map((c) => [c.key, c]));
-    const enums: Record<string, readonly string[]> = {
-      rhythm_mode: MPR30_RHYTHM_MODES.map((m) => m.id),
-      era: MPR30_ERAS.map((e) => e.id),
-      version: MPR30_VERSIONS,
-      charter: MPR30_CHARTERS,
-    };
-    const allowed = [...MPR30_CONTROLS.map((c) => c.key), ...Object.keys(enums)];
-    const clean: Record<string, number | string> = {};
-    for (const [key, raw] of entries) {
-      const spec = byKey.get(key);
-      if (spec) {
-        const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
-        if (!Number.isFinite(n) || n < spec.min || n > spec.max) {
-          throw new ApiError(
-            "invalid_request_error",
-            `controls.${key} must be a number from ${spec.min} to ${spec.max}.`,
-          );
-        }
-        clean[key] = Math.round(n * 10_000) / 10_000;
-      } else if (key in enums) {
-        const val = (raw == null || raw === "") && key !== "rhythm_mode" ? "auto" : raw;
-        if (typeof val !== "string" || !enums[key].includes(val)) {
-          throw new ApiError("invalid_request_error", `Invalid value for controls.${key}.`);
-        }
-        clean[key] = val;
-      } else {
-        throw new ApiError(
-          "invalid_request_error",
-          `Unknown control "${key}". Allowed: ${allowed.join(", ")}.`,
-        );
-      }
+  const byKey = new Map<string, (typeof MPR22_CONTROLS)[number]>(MPR22_CONTROLS.map((c) => [c.key, c]));
+  const clean: Record<string, number> = {};
+  for (const [key, raw] of entries) {
+    const spec = byKey.get(key);
+    if (!spec) {
+      throw new ApiError(
+        "invalid_request_error",
+        `Unknown control "${key}". Allowed: ${MPR22_CONTROLS.map((c) => c.key).join(", ")}.`,
+      );
     }
-    return clean;
+    const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+    if (!Number.isFinite(n) || n < spec.min || n > spec.max) {
+      throw new ApiError("invalid_request_error", `controls.${key} must be a number from ${spec.min} to ${spec.max}.`);
+    }
+    clean[key] = Math.round(n * 10_000) / 10_000;
   }
-  throw new ApiError("invalid_request_error", "`controls` are only supported with mpr-3.0 and mpr-2.2.");
+  return clean;
 }
 
 // ---------------------------------------------------------------- create

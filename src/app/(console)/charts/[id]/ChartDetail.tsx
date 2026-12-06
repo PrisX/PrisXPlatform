@@ -9,7 +9,7 @@ import { LocalTime } from "@/components/console/LocalTime";
 import { DifficultyChips, formatDuration } from "@/components/console/Page";
 import type { ChartObject } from "@/components/console/types";
 import { useChartJob } from "@/components/console/useChartJob";
-import { ALL_CONTROL_LABELS, MODELS } from "@/lib/config";
+import { MODELS, MPR22_CONTROLS } from "@/lib/config";
 import styles from "../charts.module.css";
 
 const RERANK_LABEL: Record<string, string> = {
@@ -75,7 +75,7 @@ export function ChartDetail({ initial }: { initial: ChartObject }) {
                 <dd>
                   {Object.entries(chart.controls)
                     .map(([k, v]) => {
-                      const label = ALL_CONTROL_LABELS[k] ?? k;
+                      const label = MPR22_CONTROLS.find((x) => x.key === k)?.label ?? k;
                       return `${label} ${v}`;
                     })
                     .join(" · ")}

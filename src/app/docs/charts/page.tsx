@@ -17,8 +17,8 @@ const chartObject = `{
   "id": "chart_0mf3k2a1b9xYz...",
   "object": "chart",
   "status": "running",
-  "stage": "Sonata 3.0: MASTER",
-  "model": "mpr-3.0",
+  "stage": "Sonata Next: MASTER",
+  "model": "mpr-2.2",
   "rerank": "none",
   "title": "Cross†Over (feat. LyuU)",
   "artist": "HyuN",
@@ -345,16 +345,16 @@ export default function ChartsPage() {
             desc: <>Shorthand for a single chart, used when <code>charts</code> is absent.</>,
           },
           { name: "title, artist", type: "string", required: false, desc: "Default: the file's tags, otherwise the file name." },
-          { name: "model", type: "string", required: false, desc: <>Default <code>mpr-3.0</code> (or <code>mpr-2.2</code> / <code>mpr-2.0</code>). See <Link href="/docs/models">Models</Link>.</> },
+          { name: "model", type: "string", required: false, desc: <>Default <code>mpr-2.2</code> (or <code>mpr-2.0</code> for legacy). See <Link href="/docs/models">Models</Link>.</> },
           {
             name: "controls",
             type: "JSON object",
             required: false,
             desc: (
               <>
-                Optional <code>mpr-3.0</code> or <code>mpr-2.2</code> tuning knobs, e.g.{" "}
-                <code>{`{"rhythm_mode":"joint","inner_muri_penalty":0.55}`}</code>. Omit for recommended defaults.
-                See <Link href="/docs/models#controls">Tuning controls</Link>.
+                Optional <code>mpr-2.2</code> tuning knobs, e.g.{" "}
+                <code>{`{"fine_subdivision_bias":0.55,"prior_logit_bias":1.25}`}</code>. Omit for recommended defaults.
+                See <Link href="/docs/models#controls">MPR 2.2 tuning controls</Link>.
               </>
             ),
           },
@@ -462,7 +462,7 @@ export default function ChartsPage() {
           { name: "title, artist, filename", type: "string", desc: "Song metadata and the uploaded file name." },
           { name: "duration_seconds", type: "number", desc: "Length of the audio, in seconds." },
           { name: "charts", type: "object[]", desc: <>The requested <code>difficulty</code> and <code>level</code> of each chart.</> },
-          { name: "controls", type: "object | null", desc: <>Custom <code>mpr-3.0</code> or <code>mpr-2.2</code> tuning controls sent, or null for defaults.</> },
+          { name: "controls", type: "object | null", desc: <>Custom <code>mpr-2.2</code> tuning controls sent, or null for defaults.</> },
           { name: "seed", type: "integer | null", desc: "The seed you sent, or null." },
           {
             name: "cost",

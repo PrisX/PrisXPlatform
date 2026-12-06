@@ -28,17 +28,6 @@ import {
   MPR22_CONTROLS,
   MPR22_CONTROL_DEFAULTS,
   MPR22_PRESETS,
-  type Mpr30ChartControls,
-  type Mpr30Charter,
-  type Mpr30Era,
-  type Mpr30Version,
-  MPR30_CHARTERS,
-  MPR30_CONTROLS,
-  MPR30_CONTROL_DEFAULTS,
-  MPR30_ERAS,
-  MPR30_PRESETS,
-  MPR30_RHYTHM_MODES,
-  MPR30_VERSIONS,
 } from "@/lib/config";
 import { billedSeconds, chartCostCents } from "@/lib/pricing";
 import styles from "./playground.module.css";
@@ -112,33 +101,7 @@ function matchPreset(controls: ChartControls) {
   return MPR22_PRESETS.find((p) => controlsEqual(controls, p.values)) ?? null;
 }
 
-function mpr30Equal(a: Mpr30ChartControls, b: Mpr30ChartControls): boolean {
-  return (
-    a.rhythm_mode === b.rhythm_mode &&
-    a.era === b.era &&
-    a.version === b.version &&
-    a.charter === b.charter &&
-    MPR30_CONTROLS.every((ctrl) => Math.abs(a[ctrl.key] - b[ctrl.key]) < 1e-6)
-  );
-}
-
-function matchMpr30Preset(controls: Mpr30ChartControls) {
-  return MPR30_PRESETS.find((p) => mpr30Equal(controls, p.values)) ?? null;
-}
-
-function mpr30Payload(controls: Mpr30ChartControls): Record<string, number | string> | null {
-  const out: Record<string, number | string> = {};
-  if (controls.rhythm_mode !== MPR30_CONTROL_DEFAULTS.rhythm_mode) out.rhythm_mode = controls.rhythm_mode;
-  if (controls.era !== "auto") out.era = controls.era;
-  if (controls.version !== "auto") out.version = controls.version;
-  if (controls.charter !== "auto") out.charter = controls.charter;
-  for (const ctrl of MPR30_CONTROLS) {
-    if (Math.abs(controls[ctrl.key] - ctrl.default) >= 1e-6) out[ctrl.key] = controls[ctrl.key];
-  }
-  return Object.keys(out).length ? out : null;
-}
-
-function formatKnob(key: ControlKey | string, val: number): string {
+function formatKnob(key: ControlKey, val: number): string {
   const fixed = val.toFixed(2);
   if (key === "fine_subdivision_bias" && val > 0) return `+${fixed}`;
   return fixed;
@@ -161,9 +124,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
   const [artist, setArtist] = useState("");
   const [model, setModel] = useState<ModelId>(DEFAULT_MODEL);
   const [controls, setControls] = useState<ChartControls>({ ...MPR22_CONTROL_DEFAULTS });
-  const [controls30, setControls30] = useState<Mpr30ChartControls>({ ...MPR30_CONTROL_DEFAULTS });
   const [showKnobs, setShowKnobs] = useState(false);
-  const [showStyle, setShowStyle] = useState(false);
   const [charts, setCharts] = useState(initialLevels);
   const [rerank, setRerank] = useState(false);
   const [seed, setSeed] = useState("");
@@ -178,10 +139,6 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
   const supportsRerank = (activeModel.rerank as readonly string[]).includes("handsim2");
   const activePreset = matchPreset(controls);
   const isDefaultControls = controlsEqual(controls, MPR22_CONTROL_DEFAULTS);
-  const activePreset30 = matchMpr30Preset(controls30);
-  const isDefaultControls30 = mpr30Equal(controls30, MPR30_CONTROL_DEFAULTS);
-  const hasStyle30 =
-    controls30.era !== "auto" || controls30.version !== "auto" || controls30.charter !== "auto";
 
   const selected = DIFFICULTIES.filter((d) => charts[d].on);
   const costCents = estimate ? estimate.perChartCents * selected.length : null;
@@ -308,10 +265,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
     if (title.trim()) form.set("title", title.trim());
     if (artist.trim()) form.set("artist", artist.trim());
     form.set("rerank", supportsRerank && rerank ? "handsim2" : "none");
-    if (model === "mpr-3.0") {
-      const payload = mpr30Payload(controls30);
-      if (payload) form.set("controls", JSON.stringify(payload));
-    } else if (model === "mpr-2.2" && !isDefaultControls) {
+    if (model === "mpr-2.2" && !isDefaultControls) {
       form.set("controls", JSON.stringify(controls));
     }
     if (seed.trim()) form.set("seed", seed.trim());
@@ -483,7 +437,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
         {/* ---------------------------------------------------------------- model & tuning */}
         <fieldset className={styles.group} disabled={disabled}>
           <legend className={styles.legend}>
-            Model <span>MPR 3.0 Maestro is the flagship default; MPR 2.2 and 2.0 remain available to compare</span>
+            Model <span>MPR 2.2 is the recommended default; MPR 2.0 stays available to compare</span>
           </legend>
           <div className={styles.models} role="radiogroup" aria-label="Model">
             {MODELS.map((m) => {
@@ -496,7 +450,6 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
                   aria-checked={on}
                   className={styles.modelCard}
                   data-on={on || undefined}
-                  data-featured={m.id === DEFAULT_MODEL || undefined}
                   onClick={() => setModel(m.id)}
                 >
                   <div className={styles.modelHead}>
@@ -510,190 +463,6 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
               );
             })}
           </div>
-
-          {model === "mpr-3.0" && (
-            <div className={styles.tuning}>
-              <div className={styles.tuningHead}>
-                <div>
-                  <p className={styles.tuningTitle}>Maestro tuning</p>
-                  <p className={`${c.small} ${c.faint}`}>
-                    {activePreset30
-                      ? activePreset30.note
-                      : "Custom Maestro tuning — adjust rhythm mode, era/charter or sliders below."}
-                  </p>
-                </div>
-                {!isDefaultControls30 && (
-                  <button
-                    type="button"
-                    className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
-                    onClick={() => setControls30({ ...MPR30_CONTROL_DEFAULTS })}
-                  >
-                    Reset to Gold Precision
-                  </button>
-                )}
-              </div>
-
-              <div className={styles.presets} role="group" aria-label="Maestro presets">
-                {MPR30_PRESETS.map((preset) => {
-                  const on = activePreset30?.id === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={styles.preset}
-                      aria-pressed={on}
-                      data-on={on || undefined}
-                      onClick={() => setControls30({ ...preset.values })}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className={styles.modeRow} role="radiogroup" aria-label="Rhythm mode">
-                {MPR30_RHYTHM_MODES.map((rm) => {
-                  const on = controls30.rhythm_mode === rm.id;
-                  return (
-                    <button
-                      key={rm.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      className={styles.modeCard}
-                      data-on={on || undefined}
-                      onClick={() => setControls30((prev) => ({ ...prev, rhythm_mode: rm.id }))}
-                    >
-                      <span className={styles.modeName}>{rm.label}</span>
-                      <span className={styles.modeNote}>{rm.note}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                className={styles.knobsToggle}
-                aria-expanded={showStyle}
-                onClick={() => setShowStyle((v) => !v)}
-              >
-                <span>{showStyle ? "Hide Era / Version / Charter" : "Era, Version & Official Charter (optional)"}</span>
-                <span className={`${c.small} ${c.faint}`}>
-                  {hasStyle30
-                    ? [controls30.era, controls30.version, controls30.charter]
-                        .filter((x) => x !== "auto")
-                        .join(" · ")
-                    : "Pure Audio"}
-                </span>
-              </button>
-
-              {showStyle && (
-                <div className={styles.styleGrid}>
-                  <label className={styles.label}>
-                    Era <span>optional</span>
-                    <select
-                      className="field"
-                      value={controls30.era}
-                      onChange={(e) =>
-                        setControls30((prev) => ({ ...prev, era: e.target.value as Mpr30Era }))
-                      }
-                    >
-                      {MPR30_ERAS.map((era) => (
-                        <option key={era.id} value={era.id}>
-                          {era.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={styles.label}>
-                    Version <span>optional</span>
-                    <select
-                      className="field"
-                      value={controls30.version}
-                      onChange={(e) =>
-                        setControls30((prev) => ({ ...prev, version: e.target.value as Mpr30Version }))
-                      }
-                    >
-                      {MPR30_VERSIONS.map((ver) => (
-                        <option key={ver} value={ver}>
-                          {ver === "auto" ? "Auto (Pure Audio)" : ver}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={styles.label}>
-                    Charter <span>optional</span>
-                    <select
-                      className="field"
-                      value={controls30.charter}
-                      onChange={(e) =>
-                        setControls30((prev) => ({ ...prev, charter: e.target.value as Mpr30Charter }))
-                      }
-                    >
-                      {MPR30_CHARTERS.map((ch) => (
-                        <option key={ch} value={ch}>
-                          {ch === "auto" ? "Auto (Pure Audio)" : ch}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              )}
-
-              <button
-                type="button"
-                className={styles.knobsToggle}
-                aria-expanded={showKnobs}
-                onClick={() => setShowKnobs((v) => !v)}
-              >
-                <span>{showKnobs ? "Hide individual knobs" : "Fine-tune individual knobs (7)"}</span>
-                <span className={`${c.small} ${c.faint}`}>
-                  {activePreset30 ? activePreset30.label : "Custom"}
-                </span>
-              </button>
-
-              {showKnobs && (
-                <div className={styles.knobs}>
-                  {MPR30_CONTROLS.map((ctrl) => {
-                    const value = controls30[ctrl.key];
-                    const isDef = Math.abs(value - ctrl.default) < 1e-6;
-                    const rangeId = `${uid}-ctrl30-${ctrl.key}`;
-                    return (
-                      <div key={ctrl.key} className={styles.knob}>
-                        <div className={styles.knobHead}>
-                          <label htmlFor={rangeId} className={styles.knobName}>
-                            {ctrl.label}
-                            <span>{ctrl.short}</span>
-                          </label>
-                          <span className={`${styles.knobValue} num`} data-custom={!isDef || undefined}>
-                            {formatKnob(ctrl.key, value)}
-                            {isDef && <small>default</small>}
-                          </span>
-                        </div>
-                        <p className={styles.knobDesc}>{ctrl.description}</p>
-                        <input
-                          id={rangeId}
-                          type="range"
-                          className={styles.slider}
-                          min={ctrl.min}
-                          max={ctrl.max}
-                          step={ctrl.step}
-                          value={value}
-                          onChange={(e) =>
-                            setControls30((prev) => ({ ...prev, [ctrl.key]: Number(e.target.value) }))
-                          }
-                        />
-                        <div className={styles.knobEnds}>
-                          <span>{ctrl.lowLabel}</span>
-                          <span>{ctrl.highLabel}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
 
           {model === "mpr-2.2" && (
             <div className={styles.tuning}>
@@ -812,8 +581,8 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
                   HandSim 2.0 reranking (experimental, MPR 2.0 only)
                 </p>
                 <p id={`${uid}-rerank-note`} className={`${c.small} ${c.faint}`}>
-                  Reranks MPR 2.0 candidates with a simulation of hand movement. MPR 3.0 and MPR 2.2 already have
-                  embodied two-hand modeling built directly into the decoder.
+                  Reranks MPR 2.0 candidates with a simulation of hand movement. MPR 2.2 already has embodied two-hand
+                  modeling built directly into the decoder.
                 </p>
               </div>
             </div>
@@ -867,15 +636,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
             {activeModel.supportsControls && (
               <div>
                 <dt>Tuning</dt>
-                <dd>
-                  {model === "mpr-3.0"
-                    ? activePreset30
-                      ? activePreset30.label
-                      : "Custom"
-                    : activePreset
-                      ? activePreset.label
-                      : "Custom"}
-                </dd>
+                <dd>{activePreset ? activePreset.label : "Custom"}</dd>
               </div>
             )}
             <div>

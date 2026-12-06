@@ -140,7 +140,7 @@ const card = h(
       "div",
       { style: { display: "flex", flexDirection: "column" } },
       h("div", { style: { fontSize: 80, fontWeight: 600, color: FG, letterSpacing: "-0.035em", lineHeight: 1 } }, "Chart a song,"),
-      h("div", { style: { fontFamily: "Serif", fontSize: 80, color: FG2, letterSpacing: "-0.02em", lineHeight: 1.15 } }, "with MPR 3.0."),
+      h("div", { style: { fontFamily: "Serif", fontSize: 80, color: FG2, letterSpacing: "-0.02em", lineHeight: 1.15 } }, "with MPR 2.0."),
       h(
         "div",
         { style: { marginTop: 28, fontSize: 25, lineHeight: 1.45, color: FG2 } },
