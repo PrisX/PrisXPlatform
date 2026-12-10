@@ -5,8 +5,16 @@ import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { db, schema } from "@/db";
 
+/** Whether Google OAuth credentials are configured in this runtime environment. */
+export function isGoogleAuthConfigured(): boolean {
+  return Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
+}
+
 function create() {
   const baseURL = process.env.PLATFORM_URL ?? "http://localhost:3000";
+  const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim() ?? "";
+  const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() ?? "";
+
   return betterAuth({
     baseURL,
     secret: process.env.BETTER_AUTH_SECRET,
@@ -28,10 +36,22 @@ function create() {
         // (roles) without joining or listing any other server.
         scope: ["guilds.members.read"],
       },
-      // Google is planned but not open during the closed beta.
+      ...(googleClientId && googleClientSecret
+        ? {
+            google: {
+              clientId: googleClientId,
+              clientSecret: googleClientSecret,
+            },
+          }
+        : {}),
     },
     account: {
-      accountLinking: { enabled: false },
+      // Link Discord and Google accounts that share the same verified email into one platform user,
+      // keeping charts, credits, API keys, and beta access unified across both sign-in methods.
+      accountLinking: {
+        enabled: true,
+        trustedProviders: ["google", "discord"],
+      },
     },
     session: {
       expiresIn: 60 * 60 * 24 * 7,

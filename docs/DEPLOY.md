@@ -9,14 +9,23 @@ Images, or Workers Paid.
 2. Connect, then copy the **pooled** connection string (host contains `-pooler`).
 3. Put it in `.env.local` as `DATABASE_URL`, then run `npm run db:migrate`.
 
-## 2. Discord OAuth app
+## 2. OAuth apps (Discord + optional Google)
 
+**Discord**
 1. https://discord.com/developers/applications, New Application.
 2. OAuth2, Redirects, add both:
    - `https://platform.prisx.tech/api/auth/callback/discord`
    - `http://localhost:3000/api/auth/callback/discord`
 3. Copy the Client ID and Client Secret. Scopes `identify`, `email` and `guilds.members.read` are
    requested by Better Auth; nothing to tick in the portal.
+
+**Google (for invite-code sign-in & email-linked accounts)**
+1. https://console.cloud.google.com/apis/credentials → Create OAuth client ID (Web application).
+2. Authorized redirect URIs, add both:
+   - `https://platform.prisx.tech/api/auth/callback/google`
+   - `http://localhost:3000/api/auth/callback/google`
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as Worker secrets. Accounts with the same
+   verified email automatically link between Discord and Google.
 
 ## 3. Workers KV
 
@@ -37,6 +46,7 @@ One `npx wrangler secret put NAME` per secret (it prompts for the value):
 | `DATABASE_URL` | Neon pooled connection string |
 | `BETTER_AUTH_SECRET` | `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | from step 2 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from step 2 (optional; enables Google sign-in) |
 | `ORIGIN_URL` | `https://origin.example.com` (step 5) |
 | `ADMIN_DISCORD_IDS` | comma-separated Discord user ids allowed into `/admin` |
 | `ORIGIN_SECRET` | another long random string; the same value goes to the origin |

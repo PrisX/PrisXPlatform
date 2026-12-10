@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   return handle(async () => {
     const session = await getSession();
     if (!session) {
-      throw new ApiError("authentication_error", "Sign in with Discord first before redeeming an invite code.");
+      throw new ApiError("authentication_error", "Sign in first before redeeming an invite code.");
     }
     let body: { code?: unknown };
     try {

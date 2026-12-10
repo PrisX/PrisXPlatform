@@ -8,14 +8,16 @@ import { errorMessage } from "@/components/console/types";
 import styles from "../auth.module.css";
 
 /**
- * Compact invite / referral code redemption form shown on /no-access for non-suspended users.
- * On success, unlocks closed-beta access and navigates directly to /dashboard.
+ * Invite / referral code redemption form shown on /no-access for non-suspended users.
+ * On success, unlocks closed-beta access permanently on the signed-in account (Discord or Google)
+ * and navigates directly to /dashboard.
  */
 export function ReferralForm() {
   const router = useRouter();
   const id = useId();
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -38,6 +40,7 @@ export function ReferralForm() {
         setError(errorMessage(body, "Couldn't redeem that invite code."));
         return;
       }
+      setUnlocked(true);
       router.push("/dashboard");
       router.refresh();
     } catch {
@@ -51,30 +54,39 @@ export function ReferralForm() {
     <form className={styles.referral} onSubmit={onSubmit} noValidate>
       <label htmlFor={id} className={styles.referralLabel}>
         <strong>Have an invite code?</strong>
-        <span>Enter a referral code from the PrisX team to unlock closed-beta access right away.</span>
+        <span>Enter a code from the PrisX team to unlock closed-beta access right away.</span>
       </label>
       <div className={styles.referralRow}>
         <input
           id={id}
           className={`field ${styles.referralInput}`}
           value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          onChange={(e) => {
+            setCode(e.target.value.toUpperCase());
+            if (error) setError(null);
+          }}
           placeholder="INV-XXXX-XXXX"
           maxLength={40}
           autoComplete="off"
           spellCheck={false}
-          disabled={submitting}
+          disabled={submitting || unlocked}
+          aria-invalid={error ? true : undefined}
         />
         <button
           type="submit"
           className={`${ui.pill} ${ui.pillLight} ${styles.referralBtn}`}
-          disabled={submitting || !code.trim()}
+          disabled={submitting || unlocked || !code.trim()}
           aria-busy={submitting || undefined}
         >
-          {submitting ? "Checking…" : "Unlock"}
-          {!submitting && <ArrowRight size={14} />}
+          {unlocked ? "Unlocked" : submitting ? "Checking…" : "Unlock"}
+          {!submitting && !unlocked && <ArrowRight size={14} />}
         </button>
       </div>
+      {unlocked && (
+        <p className={styles.successBanner} role="status">
+          Access unlocked — opening your console…
+        </p>
+      )}
       {error && (
         <p className={styles.error} role="alert">
           {error}

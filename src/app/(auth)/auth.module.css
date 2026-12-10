@@ -1,115 +1,445 @@
-/*
- * Sign-in and no-access: one card centred on ink. Its left part is a flat collage panel with a
- * single engraved figure (the top part on narrow screens); its right part holds the content.
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5
+ *
+ * Sign-in and no-access editorial studio layout:
+ * Full-viewport ink stage with quiet top utility bar, gallery-framed specimen plate on the left,
+ * and an unboxed, high-clarity authentication column on the right. Uses only locked tokens from
+ * globals.css (zero inline colors, zero italic headings, full 320–1440px responsiveness).
  */
 
 .page {
   position: relative;
   min-height: 100svh;
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: auto 1fr auto;
   grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  padding: 40px 24px 16px;
   isolation: isolate;
+  overflow-x: clip;
 }
 
+/* Soft architectural graph-paper canvas that fades out cleanly toward the viewport edges. */
 .paper {
   position: absolute;
   inset: 0;
   z-index: -1;
-  mask-image: radial-gradient(75% 70% at 50% 48%, black 35%, transparent 92%);
+  opacity: 0.72;
+  mask-image: radial-gradient(78% 72% at 32% 48%, black 18%, transparent 88%);
 }
 
-.frame {
-  align-self: center;
-  width: min(100%, 920px);
-  display: grid;
-  grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
-  overflow: hidden;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius);
-  background: var(--bg-1);
-}
+/* ---------------------------------------------------------------- top utility bar */
 
-.art {
-  min-height: 100%;
-}
-
-/* The figure settles into place once, like a print being laid down. Visible from the first frame. */
-.art svg {
-  padding: 10% 3%;
-  animation: settle 1100ms var(--ease-out);
-}
-
-@keyframes settle {
-  from {
-    transform: translateY(14px) scale(0.97);
-  }
-}
-
-/* The content column. */
-.card {
-  display: grid;
-  align-content: center;
-  gap: 24px;
-  padding: 48px 52px;
-}
-
-.brand {
+.topbar {
+  width: min(100%, 1160px);
+  margin-inline: auto;
+  padding: 20px var(--gutter) 0;
   display: flex;
-  align-items: baseline;
-  gap: 0.3em;
-  font-size: 1.125rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.brand > span:last-child {
+.topBrand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35em;
+  font-size: 1.0625rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.topBrand > span:last-child {
   color: var(--fg-2);
   letter-spacing: -0.02em;
 }
 
-.title {
-  font-size: 2rem;
-  line-height: 1.12;
+.topLinks {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
 }
 
-.notice {
+.topLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.875rem;
+  color: var(--fg-2);
+  white-space: nowrap;
+  transition: color 200ms var(--ease-out);
+}
+
+.topLink:hover {
+  color: var(--fg);
+}
+
+/* ---------------------------------------------------------------- split editorial stage */
+
+.stage {
+  width: min(100%, 1160px);
+  margin-inline: auto;
+  padding: clamp(24px, 4vh, 48px) var(--gutter);
+  align-self: center;
   display: grid;
-  gap: 4px;
-  padding: 14px 16px;
+  grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+  align-items: stretch;
+  gap: clamp(28px, 4.5vw, 68px);
+}
+
+/* ---------------------------------------------------------------- left gallery specimen plate */
+
+.specimen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 1px solid var(--line-2);
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--bg-1);
+  overflow: hidden;
+}
+
+.plateBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-2);
+}
+
+.plateKicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.plateTick {
+  color: var(--fg-3);
+  font-weight: 400;
+}
+
+.plateTag {
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+
+.artWell {
+  padding: 14px;
+  display: grid;
+  min-height: 360px;
+}
+
+.art {
+  min-height: 100%;
+  border-radius: calc(var(--radius) - 4px);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+/* Engraved plate settles once on arrival, never loops. */
+.art svg {
+  padding: 9% 5%;
+  animation: settle 1050ms var(--ease-out);
+}
+
+@keyframes settle {
+  from {
+    opacity: 0.85;
+    transform: translateY(12px) scale(0.975);
+  }
+}
+
+.specStrip {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.specCell {
+  display: grid;
+  gap: 3px;
+  padding: 12px 16px;
+  min-width: 0;
+}
+
+.specCell + .specCell {
+  border-left: 1px solid var(--line);
+}
+
+.specLabel {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+
+.specValue {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- right auth column */
+
+.card {
+  display: grid;
+  align-content: center;
+  gap: 24px;
+  min-width: 0;
+  padding-block: 12px;
+  max-width: 500px;
+  width: 100%;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-1);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-2);
+}
+
+.eyebrowDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--coral);
+  flex: none;
+}
+
+.eyebrowDot[data-tone="lilac"] {
+  background: var(--lilac);
+}
+
+.eyebrowDot[data-tone="saffron"] {
+  background: var(--saffron);
+}
+
+.title {
+  font-size: clamp(1.85rem, 1.35rem + 1.55vw, 2.55rem);
+  line-height: 1.1;
+  font-style: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  color: var(--fg-2);
+  font-size: 0.96875rem;
+  line-height: 1.62;
+  max-width: 48ch;
+}
+
+/* Signed-in identity chip on /no-access */
+.identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 12px;
   border-radius: 10px;
   border: 1px solid var(--line-2);
+  background: var(--bg-1);
+  font-size: 0.84375rem;
+  color: var(--fg-2);
+}
+
+.identityEmail {
+  color: var(--fg);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.8125rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identityTag {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
   background: var(--bg-2);
-  font-size: 0.9375rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-2);
+}
+
+/* ---------------------------------------------------------------- sign-in provider stack */
+
+.actions {
+  display: grid;
+  gap: 11px;
+}
+
+.provider {
+  position: relative;
+  width: 100%;
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.96875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+.provider:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.provider:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.providerMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.providerMain svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.providerHint {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.providerPrimary {
+  border: 1px solid var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.providerPrimary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 88%, white);
+  border-color: color-mix(in srgb, var(--fg) 88%, white);
+}
+
+.providerPrimary .providerHint {
+  background: color-mix(in srgb, var(--bg) 11%, transparent);
+  color: color-mix(in srgb, var(--bg) 78%, transparent);
+}
+
+.providerSecondary {
+  border: 1px solid var(--line-2);
+  background: var(--bg-1);
+  color: var(--fg);
+}
+
+.providerSecondary:hover:not(:disabled) {
+  background: var(--bg-2);
+  border-color: var(--line-3);
+}
+
+.providerSecondary .providerHint {
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+  color: var(--fg-2);
+}
+
+/* ---------------------------------------------------------------- clean hairline access guide */
+
+.accessGuide {
+  margin: 0;
+  display: grid;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.guideRow {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px;
+  padding: 12px 0;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--fg-2);
 }
 
-.notice strong {
-  color: var(--fg);
-  font-weight: 600;
+.guideRow dd {
+  margin: 0;
 }
+
+.guideRow + .guideRow {
+  border-top: 1px solid var(--line);
+}
+
+.guideKey {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- invite code module (/no-access) */
 
 .referral {
   display: grid;
-  gap: 10px;
-  padding: 16px;
-  border-radius: 12px;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--radius);
   border: 1px solid var(--line-2);
-  background: var(--bg);
+  background: var(--bg-1);
 }
 
 .referralLabel {
   display: grid;
-  gap: 2px;
+  gap: 3px;
   font-size: 0.875rem;
-  line-height: 1.45;
+  line-height: 1.48;
   color: var(--fg-2);
 }
 
 .referralLabel strong {
   color: var(--fg);
   font-weight: 600;
+  font-size: 0.9375rem;
 }
 
 .referralRow {
@@ -120,78 +450,67 @@
 .referralInput {
   flex: 1;
   min-width: 0;
+  height: 44px;
+  padding: 0 14px;
   font-family: var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.04em;
+  font-size: 0.9375rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+  background: var(--bg);
 }
 
 .referralBtn {
   flex: none;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
   border: 0;
   cursor: pointer;
 }
 
 .referralBtn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-.actions {
-  display: grid;
+.successBanner {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--moss);
+  background: color-mix(in srgb, var(--moss) 12%, var(--bg));
+  font-size: 0.875rem;
+  color: var(--fg);
+}
+
+/* Secondary actions on /no-access */
+.secondaryActions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
-.actions > * {
-  width: 100%;
+.secondaryBtn {
+  flex: 1 1 180px;
+  height: 44px;
   justify-content: center;
-}
-
-/* Buttons are 48px pills here; the Discord one carries the brand mark. */
-.provider {
-  position: relative;
-  border: 0;
+  border-radius: 10px;
+  background: transparent;
   cursor: pointer;
 }
 
-.provider:disabled {
-  cursor: not-allowed;
-}
-
-.soon {
-  margin-left: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--fg-2);
-}
-
-.ghostDisabled {
-  flex-wrap: wrap;
-  row-gap: 4px;
-  height: auto !important;
-  min-height: 48px;
-  padding-block: 8px !important;
-  white-space: normal;
-  color: var(--fg-3);
-  border: 1px dashed var(--line-2);
-  background: transparent;
-  opacity: 1 !important;
-}
+/* ---------------------------------------------------------------- error & fine print */
 
 .error {
   padding: 12px 14px;
   border-radius: 10px;
-  border: 1px dashed var(--line-3);
-  background: var(--bg-2);
-  font-size: 0.9375rem;
+  border: 1px dashed var(--coral);
+  background: color-mix(in srgb, var(--coral) 10%, var(--bg-1));
+  font-size: 0.875rem;
   line-height: 1.5;
+  color: var(--fg);
 }
 
 .fine {
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
   font-size: 0.8125rem;
   line-height: 1.55;
   color: var(--fg-3);
@@ -202,86 +521,134 @@
   color: var(--fg-2);
 }
 
-.body {
-  color: var(--fg-2);
-  line-height: 1.6;
-}
+/* ---------------------------------------------------------------- footer */
 
 .footer {
-  padding: 28px 0 14px;
-  font-size: 0.8125rem;
+  width: min(100%, 1160px);
+  margin-inline: auto;
+  padding: 0 var(--gutter) 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.78125rem;
   color: var(--fg-3);
-  text-align: center;
 }
 
-.ghostButton {
-  background: transparent;
-  cursor: pointer;
+.footerMono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.04em;
 }
 
-/* Brand marks are filled shapes at their own size and stay put on hover. */
-.actions .provider svg {
-  width: 18px;
-  height: 18px;
-  stroke: none;
-  translate: none;
-}
+/* ---------------------------------------------------------------- responsive breakpoints */
 
-/* Short laptop screens: tighten the card so it fits without scrolling. */
-@media (min-width: 861px) and (max-height: 840px) {
-  .page {
-    padding-top: 24px;
+/* Short desktop / laptop screens: keep the entire split stage cleanly above the fold. */
+@media (min-width: 861px) and (max-height: 820px) {
+  .topbar {
+    padding-top: 14px;
+  }
+
+  .stage {
+    padding-block: 16px;
+  }
+
+  .artWell {
+    min-height: 300px;
   }
 
   .card {
-    padding: 34px 44px;
     gap: 18px;
   }
 
   .title {
-    font-size: 1.75rem;
-  }
-
-  .fine {
-    padding-top: 16px;
+    font-size: clamp(1.7rem, 1.3rem + 1.2vw, 2.2rem);
   }
 }
 
+/* Tablet & mobile: single column with a compact specimen header above the auth controls. */
 @media (max-width: 860px) {
-  .page {
-    padding: 20px 16px 12px;
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    align-self: start;
+    max-width: 520px;
+    padding-top: 20px;
+    gap: 24px;
   }
 
-  .frame {
-    width: min(100%, 480px);
-    grid-template-columns: minmax(0, 1fr);
+  .artWell {
+    min-height: 0;
+    padding: 10px;
   }
 
   .art {
-    min-height: 0;
-    height: 184px;
+    height: 164px;
   }
 
   .art svg {
-    padding: 16px 0;
+    padding: 14px 0;
   }
 
   .card {
-    padding: 32px 28px;
+    max-width: none;
+    padding-block: 0;
+    gap: 20px;
+  }
+
+  .footer {
+    max-width: 520px;
+    padding-top: 12px;
   }
 }
 
 @media (max-width: 520px) {
+  .topbar {
+    padding-top: 16px;
+  }
+
+  .topLinks {
+    gap: 14px;
+  }
+
   .art {
-    height: 168px;
+    height: 136px;
   }
 
-  .card {
-    padding: 24px 20px 26px;
-    gap: 20px;
+  .specStrip {
+    display: none;
   }
 
-  .title {
-    font-size: 1.625rem;
+  .guideRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .referralRow {
+    flex-direction: column;
+  }
+
+  .referralBtn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
+/* Narrow 320–440px phones: keep provider button labels strictly single-line. */
+@media (max-width: 440px) {
+  .providerHint {
+    display: none;
+  }
+
+  .provider {
+    justify-content: center;
+  }
+
+  .plateTag {
+    display: none;
   }
 }

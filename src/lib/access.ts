@@ -12,7 +12,13 @@ import { newId } from "./ids";
  * (scope guilds.members.read).
  */
 
-export type AccessReason = "not_member" | "missing_role" | "discord_error" | "no_discord_account" | "suspended";
+export type AccessReason =
+  | "not_member"
+  | "missing_role"
+  | "discord_error"
+  | "no_discord_account"
+  | "invite_required"
+  | "suspended";
 export type AccessResult = { granted: true } | { granted: false; reason: AccessReason };
 
 const DISCORD_API = "https://discord.com/api/v10";
@@ -58,7 +64,14 @@ export async function askDiscord(userId: string): Promise<AccessResult> {
     return { granted: true };
   }
   const token = await discordToken(userId);
-  if (!token) return { granted: false, reason: "no_discord_account" };
+  if (!token) {
+    const [google] = await db()
+      .select({ id: schema.account.id })
+      .from(schema.account)
+      .where(and(eq(schema.account.userId, userId), eq(schema.account.providerId, "google")))
+      .limit(1);
+    return { granted: false, reason: google ? "invite_required" : "no_discord_account" };
+  }
 
   // The PrisX server first (role needed), then the open servers (membership is enough). Asked one
   // at a time and stopped at the first pass: this Discord route has a tight per-token rate limit.

@@ -5,6 +5,7 @@ const REASON: Record<string, string> = {
   missing_role: "No beta role",
   discord_error: "Discord didn't answer",
   no_discord_account: "No Discord account",
+  invite_required: "Needs invite code",
   suspended: "Suspended",
 };
 
