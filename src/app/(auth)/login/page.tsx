@@ -46,16 +46,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       }}
     >
       <section className={styles.card} aria-labelledby="login-title">
-        <div className={styles.cardHeader}>
-          <p className={styles.brand}>
-            <Wordmark />
-            <span>Platform</span>
-          </p>
-          <span className={styles.badge}>
-            <span className={styles.badgeDot} aria-hidden="true" />
-            Closed beta
-          </span>
-        </div>
+        <p className={styles.brand}>
+          <Wordmark />
+          <span>Platform</span>
+        </p>
 
         <h1 className={styles.title} id="login-title">
           <span className="hl-lead">Sign in to chart a song.</span>

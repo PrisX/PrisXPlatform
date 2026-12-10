@@ -50,11 +50,8 @@ export function LoginButtons({ googleEnabled }: { googleEnabled: boolean }) {
         disabled={busy !== null}
         aria-busy={busy === "discord" || undefined}
       >
-        <span className={styles.providerMain}>
-          <DiscordMark />
-          <span>{busy === "discord" ? "Opening Discord…" : "Continue with Discord"}</span>
-        </span>
-        <span className={styles.providerHint}>Auto beta check</span>
+        <DiscordMark />
+        <span>{busy === "discord" ? "Opening Discord…" : "Continue with Discord"}</span>
       </button>
 
       <button
@@ -64,11 +61,8 @@ export function LoginButtons({ googleEnabled }: { googleEnabled: boolean }) {
         disabled={busy !== null}
         aria-busy={busy === "google" || undefined}
       >
-        <span className={styles.providerMain}>
-          <GoogleMark size={17} />
-          <span>{busy === "google" ? "Opening Google…" : "Continue with Google"}</span>
-        </span>
-        <span className={styles.providerHint}>Invite code</span>
+        <GoogleMark size={17} />
+        <span>{busy === "google" ? "Opening Google…" : "Continue with Google"}</span>
       </button>
 
       {error && (

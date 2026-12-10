@@ -99,14 +99,6 @@
   padding: 46px 50px;
 }
 
-.cardHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-}
-
 .brand {
   display: inline-flex;
   align-items: baseline;
@@ -118,38 +110,6 @@
 .brand > span:last-child {
   color: var(--fg-2);
   letter-spacing: -0.02em;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  background: var(--bg);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.6875rem;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--fg-2);
-  white-space: nowrap;
-}
-
-.badgeDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--coral);
-  flex: none;
-}
-
-.badgeDot[data-tone="lilac"] {
-  background: var(--lilac);
-}
-
-.badgeDot[data-tone="saffron"] {
-  background: var(--saffron);
 }
 
 .title {
@@ -215,12 +175,12 @@
   position: relative;
   width: 100%;
   height: 48px;
-  padding: 0 18px;
+  padding: 0 20px;
   border-radius: 999px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  gap: 10px;
   font-size: 0.95rem;
   font-weight: 500;
   white-space: nowrap;
@@ -241,26 +201,9 @@
   cursor: not-allowed;
 }
 
-.providerMain {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.providerMain svg {
+.provider svg {
   width: 18px;
   height: 18px;
-  flex: none;
-}
-
-.providerHint {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.6875rem;
-  letter-spacing: 0.04em;
-  padding: 2px 9px;
-  border-radius: 999px;
-  white-space: nowrap;
   flex: none;
 }
 
@@ -275,11 +218,6 @@
   border-color: color-mix(in srgb, var(--fg) 86%, white);
 }
 
-.providerPrimary .providerHint {
-  background: color-mix(in srgb, var(--bg) 11%, transparent);
-  color: color-mix(in srgb, var(--bg) 76%, transparent);
-}
-
 .providerSecondary {
   border: 1px solid var(--line-2);
   background: var(--bg-2);
@@ -289,12 +227,6 @@
 .providerSecondary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--fg) 7%, var(--bg-2));
   border-color: var(--line-3);
-}
-
-.providerSecondary .providerHint {
-  border: 1px solid var(--line-2);
-  background: var(--bg-1);
-  color: var(--fg-2);
 }
 
 /* ---------------------------------------------------------------- invite code box (/no-access) */
@@ -505,16 +437,7 @@
   }
 }
 
-/* Narrow 320–440px phones: keep button labels single-line. */
 @media (max-width: 440px) {
-  .providerHint {
-    display: none;
-  }
-
-  .provider {
-    justify-content: center;
-  }
-
   .plateStampTop {
     display: none;
   }

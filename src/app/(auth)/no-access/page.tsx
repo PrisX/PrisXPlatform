@@ -124,16 +124,10 @@ export default async function NoAccessPage({ searchParams }: PageProps<"/no-acce
       }}
     >
       <section className={styles.card} aria-labelledby="no-access-title">
-        <div className={styles.cardHeader}>
-          <p className={styles.brand}>
-            <Wordmark />
-            <span>Platform</span>
-          </p>
-          <span className={styles.badge}>
-            <span className={styles.badgeDot} data-tone={suspended ? "saffron" : "lilac"} aria-hidden="true" />
-            {suspended ? "Paused" : "Invite gate"}
-          </span>
-        </div>
+        <p className={styles.brand}>
+          <Wordmark />
+          <span>Platform</span>
+        </p>
 
         <h1 className={styles.title} id="no-access-title">
           <span className="hl-lead">{copy.lead}</span>
