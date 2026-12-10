@@ -51,6 +51,156 @@ export const DEFAULT_LEVEL: Record<Difficulty, number> = {
 };
 
 /**
+ * Player-tunable generation controls for MPR 2.5 (ChoreoBase v2 Flagship).
+ * Bounds and recommended defaults match `mpr_service.py` on the origin 1:1.
+ */
+export const MPR25_CONTROLS = [
+  {
+    key: "prior_logit_bias",
+    label: "Note density",
+    short: "Overall onset recall",
+    description:
+      "Adjusts how densely ChoreoBase v2 follows Aria 4.1 onsets. Raise slightly for packed choruses and rapid fills; lower for more breathing room.",
+    lowLabel: "Lighter",
+    highLabel: "Denser",
+    default: 0.0,
+    min: -0.6,
+    max: 0.8,
+    step: 0.05,
+  },
+  {
+    key: "rhythm_temperature",
+    label: "Rhythm variety",
+    short: "Subdivision & syncopation",
+    description:
+      "Controls how closely timing sticks to the top onset path versus exploring syncopated 1/16 and offbeat rhythms.",
+    lowLabel: "Tighter",
+    highLabel: "Freer",
+    default: 0.85,
+    min: 0.65,
+    max: 1.1,
+    step: 0.05,
+  },
+  {
+    key: "temperature",
+    label: "Pattern creativity",
+    short: "Slide & placement variety",
+    description:
+      "Controls diversity in slide shapes, button flow and hand choreography. Lower is steadier; higher takes bolder geometric risks.",
+    lowLabel: "Steadier",
+    highLabel: "Bolder",
+    default: 0.98,
+    min: 0.8,
+    max: 1.15,
+    step: 0.02,
+  },
+  {
+    key: "graze_penalty",
+    label: "Slide anti-graze",
+    short: "Crossing & accidental brush guard",
+    description:
+      "Discourages placing notes across an active slide path or awkwardly brushing adjacent sensors while sweeping.",
+    lowLabel: "Relaxed",
+    highLabel: "Strict",
+    default: 0.75,
+    min: 0.0,
+    max: 1.5,
+    step: 0.05,
+  },
+  {
+    key: "skip_penalty",
+    label: "Sensor skip guard",
+    short: "Active-zone conflict protection",
+    description:
+      "Protects active slide sensors from being skipped by simultaneous taps or touch hits on the 17-sensor arcade layout.",
+    lowLabel: "Relaxed",
+    highLabel: "Strict",
+    default: 0.9,
+    min: 0.0,
+    max: 1.5,
+    step: 0.05,
+  },
+  {
+    key: "pre6f_penalty",
+    label: "6-frame inner-muri guard",
+    short: "Pre-slide sensor clearance",
+    description:
+      "Reduces taps landing within the 6-frame (100 ms) pre-judgment window of a slide start sensor on real cabinets.",
+    lowLabel: "Relaxed",
+    highLabel: "Strict",
+    default: 0.5,
+    min: 0.0,
+    max: 1.2,
+    step: 0.05,
+  },
+] as const;
+
+export type Mpr25ControlKey = (typeof MPR25_CONTROLS)[number]["key"];
+export type Mpr25Controls = Record<Mpr25ControlKey, number>;
+
+export const MPR25_CONTROL_DEFAULTS: Mpr25Controls = {
+  prior_logit_bias: 0.0,
+  rhythm_temperature: 0.85,
+  temperature: 0.98,
+  graze_penalty: 0.75,
+  skip_penalty: 0.9,
+  pre6f_penalty: 0.5,
+};
+
+export const MPR25_PRESETS: readonly {
+  id: string;
+  label: string;
+  note: string;
+  values: Mpr25Controls;
+}[] = [
+  {
+    id: "recommended",
+    label: "Recommended",
+    note: "Calibrated MPR 2.5 default (Step 10k decoupled dense prior, balanced real-cabinet flow).",
+    values: { ...MPR25_CONTROL_DEFAULTS },
+  },
+  {
+    id: "dense-chorus",
+    label: "Dense chorus",
+    note: "Higher onset recall for fast, high-energy choruses and dense 1/16 runs.",
+    values: {
+      prior_logit_bias: 0.3,
+      rhythm_temperature: 0.82,
+      temperature: 0.98,
+      graze_penalty: 0.75,
+      skip_penalty: 0.9,
+      pre6f_penalty: 0.5,
+    },
+  },
+  {
+    id: "arcade-clean",
+    label: "Arcade clean",
+    note: "Stricter 17-sensor anti-graze, active-skip and 6-frame pre-slide protection.",
+    values: {
+      prior_logit_bias: -0.1,
+      rhythm_temperature: 0.8,
+      temperature: 0.92,
+      graze_penalty: 1.1,
+      skip_penalty: 1.2,
+      pre6f_penalty: 0.85,
+    },
+  },
+  {
+    id: "expressive-flow",
+    label: "Expressive flow",
+    note: "Freer rhythmic phrasing and bolder slide choreography with slightly denser notes.",
+    values: {
+      prior_logit_bias: 0.1,
+      rhythm_temperature: 0.95,
+      temperature: 1.06,
+      graze_penalty: 0.6,
+      skip_penalty: 0.8,
+      pre6f_penalty: 0.45,
+    },
+  },
+] as const;
+
+/**
  * Player-tunable generation controls for MPR 2.2.
  * Bounds and recommended defaults match `mpr_service.py` on the origin 1:1.
  */
@@ -201,13 +351,24 @@ export const MPR22_PRESETS: readonly {
 ] as const;
 
 /**
- * Models offered by the API. MPR 2.2 is the new default; MPR 2.0 remains selectable for comparison.
+ * Models offered by the API. MPR 2.5 is the new default; MPR 2.2 and MPR 2.0 remain selectable.
  */
 export const MODELS = [
   {
+    id: "mpr-2.5",
+    name: "MPR 2.5",
+    badge: "Recommended",
+    description:
+      "Aria 4.1 (200 Hz Transients + Mel-Band-RoFormer) paired with clean-slate ChoreoBase v2 Flagship (60M, 2-Bar Slide-First, explicit L/R & SWEEP hand tokens, and 17-sensor 6-frame real-cabinet physics).",
+    components: { aria: "4.1", choreobase: "v2-flagship" },
+    rerank: ["none"] as const,
+    defaultRerank: "none" as const,
+    supportsControls: true,
+  },
+  {
     id: "mpr-2.2",
     name: "MPR 2.2",
-    badge: "Recommended",
+    badge: "Previous",
     description:
       "Aria Next v3 (Mel-Band-RoFormer vocals, 49M) paired with Embodied Sonata Next v2 (built-in causal two-hand comfort field, 55M) and tunable chart controls.",
     components: { aria: "next-v3-soup", sonata: "next-v2" },
@@ -229,6 +390,34 @@ export const MODELS = [
 ] as const;
 export type ModelId = (typeof MODELS)[number]["id"];
 export type Rerank = "none" | "handsim2";
-export const DEFAULT_MODEL: ModelId = "mpr-2.2";
+export const DEFAULT_MODEL: ModelId = "mpr-2.5";
+
+export type ControlSpec = {
+  readonly key: string;
+  readonly label: string;
+  readonly short: string;
+  readonly description: string;
+  readonly lowLabel: string;
+  readonly highLabel: string;
+  readonly default: number;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+};
+
+export function controlsSpecForModel(modelId: string): readonly ControlSpec[] {
+  if (modelId === "mpr-2.5") return MPR25_CONTROLS;
+  if (modelId === "mpr-2.2") return MPR22_CONTROLS;
+  return [];
+}
+
+export function controlLabel(modelId: string, key: string): string {
+  return (
+    controlsSpecForModel(modelId).find((c) => c.key === key)?.label ??
+    MPR25_CONTROLS.find((c) => c.key === key)?.label ??
+    MPR22_CONTROLS.find((c) => c.key === key)?.label ??
+    key
+  );
+}
 
 export const KEY_PREFIX = "prx-";

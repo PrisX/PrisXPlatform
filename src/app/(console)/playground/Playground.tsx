@@ -15,8 +15,7 @@ import { isTerminalStatus, useChartJob } from "@/components/console/useChartJob"
 import { probeAudioFile } from "@/lib/audio-probe";
 import {
   AUDIO_EXTENSIONS,
-  type ChartControls,
-  type ControlKey,
+  type ControlSpec,
   DEFAULT_LEVEL,
   DEFAULT_MODEL,
   DIFFICULTIES,
@@ -28,6 +27,9 @@ import {
   MPR22_CONTROLS,
   MPR22_CONTROL_DEFAULTS,
   MPR22_PRESETS,
+  MPR25_CONTROLS,
+  MPR25_CONTROL_DEFAULTS,
+  MPR25_PRESETS,
 } from "@/lib/config";
 import { billedSeconds, chartCostCents } from "@/lib/pricing";
 import styles from "./playground.module.css";
@@ -93,17 +95,17 @@ function initialLevels(): Record<Difficulty, { on: boolean; level: string }> {
   ) as Record<Difficulty, { on: boolean; level: string }>;
 }
 
-function controlsEqual(a: ChartControls, b: ChartControls): boolean {
-  return MPR22_CONTROLS.every((ctrl) => Math.abs(a[ctrl.key] - b[ctrl.key]) < 1e-6);
+function controlsEqual(
+  specs: readonly ControlSpec[],
+  a: Record<string, number>,
+  b: Record<string, number>,
+): boolean {
+  return specs.every((ctrl) => Math.abs((a[ctrl.key] ?? ctrl.default) - (b[ctrl.key] ?? ctrl.default)) < 1e-6);
 }
 
-function matchPreset(controls: ChartControls) {
-  return MPR22_PRESETS.find((p) => controlsEqual(controls, p.values)) ?? null;
-}
-
-function formatKnob(key: ControlKey, val: number): string {
+function formatKnob(key: string, val: number): string {
   const fixed = val.toFixed(2);
-  if (key === "fine_subdivision_bias" && val > 0) return `+${fixed}`;
+  if ((key === "fine_subdivision_bias" || key === "prior_logit_bias") && val > 0) return `+${fixed}`;
   return fixed;
 }
 
@@ -123,7 +125,8 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const [model, setModel] = useState<ModelId>(DEFAULT_MODEL);
-  const [controls, setControls] = useState<ChartControls>({ ...MPR22_CONTROL_DEFAULTS });
+  const [mpr25Controls, setMpr25Controls] = useState<Record<string, number>>({ ...MPR25_CONTROL_DEFAULTS });
+  const [mpr22Controls, setMpr22Controls] = useState<Record<string, number>>({ ...MPR22_CONTROL_DEFAULTS });
   const [showKnobs, setShowKnobs] = useState(false);
   const [charts, setCharts] = useState(initialLevels);
   const [rerank, setRerank] = useState(false);
@@ -137,8 +140,19 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
 
   const activeModel = MODELS.find((m) => m.id === model) ?? MODELS[0];
   const supportsRerank = (activeModel.rerank as readonly string[]).includes("handsim2");
-  const activePreset = matchPreset(controls);
-  const isDefaultControls = controlsEqual(controls, MPR22_CONTROL_DEFAULTS);
+  const controlSpecs: readonly ControlSpec[] =
+    model === "mpr-2.5" ? MPR25_CONTROLS : model === "mpr-2.2" ? MPR22_CONTROLS : [];
+  const controlDefaults: Record<string, number> =
+    model === "mpr-2.5" ? MPR25_CONTROL_DEFAULTS : MPR22_CONTROL_DEFAULTS;
+  const controlPresets = model === "mpr-2.5" ? MPR25_PRESETS : model === "mpr-2.2" ? MPR22_PRESETS : [];
+  const controls = model === "mpr-2.5" ? mpr25Controls : mpr22Controls;
+  const setControls = model === "mpr-2.5" ? setMpr25Controls : setMpr22Controls;
+  const activePreset =
+    controlSpecs.length > 0
+      ? (controlPresets.find((p) => controlsEqual(controlSpecs, controls, p.values)) ?? null)
+      : null;
+  const isDefaultControls =
+    controlSpecs.length === 0 || controlsEqual(controlSpecs, controls, controlDefaults);
 
   const selected = DIFFICULTIES.filter((d) => charts[d].on);
   const costCents = estimate ? estimate.perChartCents * selected.length : null;
@@ -265,7 +279,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
     if (title.trim()) form.set("title", title.trim());
     if (artist.trim()) form.set("artist", artist.trim());
     form.set("rerank", supportsRerank && rerank ? "handsim2" : "none");
-    if (model === "mpr-2.2" && !isDefaultControls) {
+    if (activeModel.supportsControls && !isDefaultControls) {
       form.set("controls", JSON.stringify(controls));
     }
     if (seed.trim()) form.set("seed", seed.trim());
@@ -437,7 +451,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
         {/* ---------------------------------------------------------------- model & tuning */}
         <fieldset className={styles.group} disabled={disabled}>
           <legend className={styles.legend}>
-            Model <span>MPR 2.2 is the recommended default; MPR 2.0 stays available to compare</span>
+            Model <span>MPR 2.5 is the recommended default; MPR 2.2 and MPR 2.0 stay available to compare</span>
           </legend>
           <div className={styles.models} role="radiogroup" aria-label="Model">
             {MODELS.map((m) => {
@@ -450,6 +464,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
                   aria-checked={on}
                   className={styles.modelCard}
                   data-on={on || undefined}
+                  data-primary={m.id === DEFAULT_MODEL || undefined}
                   onClick={() => setModel(m.id)}
                 >
                   <div className={styles.modelHead}>
@@ -464,7 +479,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
             })}
           </div>
 
-          {model === "mpr-2.2" && (
+          {activeModel.supportsControls && (
             <div className={styles.tuning}>
               <div className={styles.tuningHead}>
                 <div>
@@ -479,7 +494,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
                   <button
                     type="button"
                     className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
-                    onClick={() => setControls({ ...MPR22_CONTROL_DEFAULTS })}
+                    onClick={() => setControls({ ...controlDefaults })}
                   >
                     Reset to recommended
                   </button>
@@ -487,7 +502,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
               </div>
 
               <div className={styles.presets} role="group" aria-label="Tuning presets">
-                {MPR22_PRESETS.map((preset) => {
+                {controlPresets.map((preset) => {
                   const on = activePreset?.id === preset.id;
                   return (
                     <button
@@ -510,7 +525,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
                 aria-expanded={showKnobs}
                 onClick={() => setShowKnobs((v) => !v)}
               >
-                <span>{showKnobs ? "Hide individual knobs" : "Fine-tune individual knobs (6)"}</span>
+                <span>{showKnobs ? "Hide individual knobs" : `Fine-tune individual knobs (${controlSpecs.length})`}</span>
                 <span className={`${c.small} ${c.faint}`}>
                   {activePreset ? activePreset.label : "Custom"}
                 </span>
@@ -518,8 +533,8 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
 
               {showKnobs && (
                 <div className={styles.knobs}>
-                  {MPR22_CONTROLS.map((ctrl) => {
-                    const value = controls[ctrl.key];
+                  {controlSpecs.map((ctrl) => {
+                    const value = controls[ctrl.key] ?? ctrl.default;
                     const isDef = Math.abs(value - ctrl.default) < 1e-6;
                     const rangeId = `${uid}-ctrl-${ctrl.key}`;
                     return (
@@ -581,8 +596,8 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
                   HandSim 2.0 reranking (experimental, MPR 2.0 only)
                 </p>
                 <p id={`${uid}-rerank-note`} className={`${c.small} ${c.faint}`}>
-                  Reranks MPR 2.0 candidates with a simulation of hand movement. MPR 2.2 already has embodied two-hand
-                  modeling built directly into the decoder.
+                  Reranks MPR 2.0 candidates with a simulation of hand movement. MPR 2.5 and MPR 2.2 already model
+                  two-hand physics directly inside the decoder.
                 </p>
               </div>
             </div>

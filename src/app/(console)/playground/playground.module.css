@@ -277,6 +277,10 @@
   background: var(--bg-2);
 }
 
+.modelCard[data-primary] {
+  grid-column: 1 / -1;
+}
+
 .modelHead {
   display: flex;
   align-items: center;

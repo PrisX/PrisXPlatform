@@ -9,12 +9,16 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".open-next/**",
+    ".tmp/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
     // Vendored agent skills and design working material
     ".omp/**",
     ".impeccable/**",
+    // Vendored Web mai Chart X player (GPL-3.0)
+    "public/player/**",
   ]),
 ]);
 

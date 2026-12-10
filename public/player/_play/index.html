@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="Web mai Chart X 譜面播放器，支援流暢預覽與模擬遊玩 maimai 譜面。">
+    <title>Web mai Chart X - Play</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="mai Chart Play">
+    <meta name="theme-color" content="#111111">
+    <link rel="icon" type="image/x-icon" href="../favicon.ico">
+    <link rel="apple-touch-icon" href="../favicon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="preload" as="image" href="../Skin/Shared/outline.png" fetchpriority="high">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap"
+        media="print" onload="this.media='all'">
+    <noscript>
+        <link rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap">
+    </noscript>
+
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+        media="print" onload="this.media='all'">
+    <noscript>
+        <link rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
+    </noscript>
+
+    <link rel="stylesheet" href="Styles/playControls.css">
+    <link rel="stylesheet" href="main.css">
+    <link rel="stylesheet" href="Styles/settings.css">
+    <link rel="stylesheet" href="Styles/popup.css">
+    <link rel="stylesheet" href="Styles/drive.css">
+    <script>
+        if (new URLSearchParams(window.location.search).get('embed') === '1') {
+            document.documentElement.classList.add('mpr-embed');
+        }
+    </script>
+</head>
+
+<body>
+    <main id="app" role="main"
+        style="width: 100%; height: 100%; position: absolute; top: 0; left: 0; overflow: hidden;">
+        <div id="playToolbar" role="group" data-i18n-aria-label="a11y.mainMenu" aria-label="主選單">
+            <button type="button" id="hidePlayToolbar" class="splitter-toolbar-btn" aria-controls="playToolbar"
+                aria-expanded="true" data-i18n-title="visualToolbar.collapseToolbar"
+                data-i18n-aria-label="visualToolbar.collapseToolbar" title="收納工具列" aria-label="收納工具列">
+                <span class="material-symbols-outlined" translate="no">keyboard_arrow_up</span>
+            </button>
+            <button type="button" class="splitter-toolbar-btn" data-buttonAction="fullscreen"
+                data-i18n-title="menu.fullscreen" data-i18n-aria-label="menu.fullscreen" title="全螢幕" aria-label="全螢幕">
+                <span class="material-symbols-outlined" translate="no">fullscreen</span>
+            </button>
+            <span class="toolbar-separator" aria-hidden="true"></span>
+            <button type="button" class="splitter-toolbar-btn" data-buttonAction="openProject"
+                data-i18n-title="menu.fileProjectManager" data-i18n-aria-label="menu.fileProjectManager" title="專案總管"
+                aria-label="專案總管">
+                <span class="material-symbols-outlined" translate="no">topic</span>
+            </button>
+            <button type="button" class="splitter-toolbar-btn" data-buttonAction="reloadProject"
+                data-i18n-title="menu.reloadProject" data-i18n-aria-label="menu.reloadProject" title="重新載入目前專案"
+                aria-label="重新載入目前專案">
+                <span class="material-symbols-outlined" translate="no">refresh</span>
+            </button>
+            <label class="splitter-toolbar-btn play-difficulty" data-i18n-title="menu.changeDifficulty" title="難度">
+                <span class="material-symbols-outlined" translate="no" aria-hidden="true">layers</span>
+                <select id="playDifficulty" data-i18n-aria-label="menu.changeDifficulty" aria-label="難度"
+                    disabled></select>
+            </label>
+            <button type="button" class="splitter-toolbar-btn" data-buttonAction="autoPlay" data-autoplay="computer"
+                data-i18n-title="settings.autoPlayOpts.computer" data-i18n-aria-label="settings.items.autoPlay"
+                title="自動" aria-label="遊玩模式">
+                <span class="material-symbols-outlined" translate="no">computer</span>
+            </button>
+            <button type="button" class="splitter-toolbar-btn" data-buttonAction="settings"
+                data-i18n-title="menu.settings" data-i18n-aria-label="menu.settings" title="設定" aria-label="設定">
+                <span class="material-symbols-outlined" translate="no">settings</span>
+            </button>
+        </div>
+        <button type="button" id="showPlayToolbar" hidden aria-controls="playToolbar" aria-expanded="false"
+            data-i18n-title="visualToolbar.expandToolbar" data-i18n-aria-label="visualToolbar.expandToolbar"
+            title="展開工具列" aria-label="展開工具列">
+            <span class="splitter-toolbar-btn" aria-hidden="true">
+                <span class="material-symbols-outlined" translate="no">keyboard_arrow_down</span>
+            </span>
+        </button>
+        <div class="play-beta-badge">BETA</div>
+        <div id="canvasContainer">
+            <canvas id="main" data-i18n-aria-label="a11y.playCanvas" aria-label="譜面播放畫布"></canvas>
+            <div class="backgroundContainer">
+                <img src="" alt="背景圖片" onerror="this.style.display='none'" id="backgroundImage">
+                <video src="" alt="背景影片" onerror="this.style.display = 'none'" id="backgroundVideo" muted playsinline
+                    webkit-playsinline x5-playsinline disablePictureInPicture disableRemotePlayback></video>
+            </div>
+        </div>
+        <div id="playControls">
+            <div id="playCapsulesContainer" class="play-capsules-container" aria-hidden="true">
+                <div id="timeDisplayCapsule" class="time-display-capsule">00:00.00 / 00:00.00</div>
+                <div id="speedDisplayCapsule" class="speed-display-capsule">1.00x</div>
+            </div>
+            <div id="playControlContainer">
+                <input type="range" id="timeControl" min="0" max="1" value="0" step="0.01"
+                    data-i18n-aria-label="a11y.playbackProgress" aria-label="播放進度">
+                <div class="controlsContainer">
+                    <div class="controlButton" data-buttonAction="reset" data-i18n-title="a11y.restart"
+                        data-i18n-aria-label="a11y.restart" title="重新開始" role="button" tabindex="0" aria-label="重新開始">
+                        <span class="material-symbols-outlined" translate="no">
+                            skip_previous
+                        </span>
+                    </div>
+                    <div class="controlButton" data-buttonAction="play/pause" data-playing="false"
+                        data-i18n-title="keybindings.actions.playbackToggle"
+                        data-i18n-aria-label="keybindings.actions.playbackToggle" title="播放 / 暫停" role="button"
+                        tabindex="0" aria-label="播放或暫停">
+                        <span class="material-symbols-outlined" translate="no">
+                            play_arrow
+                        </span>
+                    </div>
+                    <div class="controlSpeedAnchor">
+                        <button type="button" class="controlButton" data-buttonAction="speed"
+                            aria-controls="speedPopover" data-i18n-aria-label="menu.playbackSpeed"
+                            data-i18n-title="menu.playbackSpeed" aria-label="播放速度" title="播放速度" aria-expanded="false">
+                            <span class="material-symbols-outlined" translate="no">
+                                speed
+                            </span>
+                        </button>
+                        <div id="speedPopover" class="speed-popover" role="toolbar" aria-hidden="true" inert
+                            data-i18n-aria-label="menu.playbackSpeed" aria-label="播放速度">
+                            <button type="button" id="speedPopoverMinus" class="splitter-toolbar-btn"
+                                data-i18n-aria-label="keybindings.actions.playbackSpeedDown"
+                                data-i18n-title="keybindings.actions.playbackSpeedDown" aria-label="減速播放 (-0.25x)"
+                                title="減速播放 (-0.25x)">
+                                <span class="material-symbols-outlined splitter-icon" translate="no">remove</span>
+                            </button>
+                            <input type="text" id="speedPopoverInput" class="speed-popover-input" inputmode="decimal"
+                                value="1.00x" data-i18n-aria-label="menu.playbackSpeed" aria-label="播放速度">
+                            <button type="button" id="speedPopoverAdd" class="splitter-toolbar-btn"
+                                data-i18n-aria-label="keybindings.actions.playbackSpeedUp"
+                                data-i18n-title="keybindings.actions.playbackSpeedUp" aria-label="加速播放 (+0.25x)"
+                                title="加速播放 (+0.25x)">
+                                <span class="material-symbols-outlined splitter-icon" translate="no">add</span>
+                            </button>
+                            <button type="button" id="speedPopoverReset" class="splitter-toolbar-btn"
+                                data-i18n-aria-label="toast.resetPlaybackSpeed"
+                                data-i18n-title="toast.resetPlaybackSpeed" aria-label="重置播放速度" title="重置播放速度">
+                                <span class="material-symbols-outlined splitter-icon" translate="no">restart_alt</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="controlButton" data-buttonAction="hide" data-hidden="false"
+                        data-i18n-title="a11y.collapseControls" data-i18n-aria-label="a11y.collapseControls"
+                        title="隱藏面板" role="button" tabindex="0" aria-label="收合控制面板">
+                        <span class="material-symbols-outlined" translate="no">
+                            keyboard_arrow_down
+                        </span>
+                    </div>
+                    <!-- <div class="controlButton" data-buttonAction="slideDebug" title="滑軌除錯" role="button" tabindex="0" aria-label="滑軌除錯">
+                        <span class="material-symbols-outlined" translate="no">
+                            bug_report
+                        </span>
+                    </div> -->
+                </div>
+            </div>
+            <div id="showPlayControlsBtn" data-i18n-title="a11y.showPlayControls"
+                data-i18n-aria-label="a11y.showPlayControls" title="顯示控制列" role="button" tabindex="0"
+                aria-label="顯示控制列">
+                <span class="splitter-toolbar-btn" aria-hidden="true">
+                    <span class="material-symbols-outlined" translate="no">keyboard_arrow_up</span>
+                </span>
+            </div>
+        </div>
+    </main>
+    <script type="module" src="main.js"></script>
+</body>
+
+</html>

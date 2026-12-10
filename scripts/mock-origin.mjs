@@ -144,7 +144,7 @@ function startNext() {
   current = job;
   job.status = "running";
   job.stage = "Timing";
-  const stages = ["Timing", "Aria 2.0: onsets", ...job.options.charts.map((c) => `Sonata 2.0: ${c.difficulty}`)];
+  const stages = ["Timing", "Aria 4.1: onsets", ...job.options.charts.map((c) => `ChoreoBase v2: ${c.difficulty}`)];
   const step = TOTAL_MS / (stages.length + 1);
   stages.forEach((stage, i) => {
     timers.push(setTimeout(() => job.status === "running" && (job.stage = stage), step * i));
@@ -222,8 +222,8 @@ const server = createServer(async (req, res) => {
         ok: true,
         busy: current !== null,
         queued: queue.length,
-        models: ["mpr-2.2", "mpr-2.0"],
-        default_model: "mpr-2.2",
+        models: ["mpr-2.5", "mpr-2.2", "mpr-2.0"],
+        default_model: "mpr-2.5",
       });
     }
 

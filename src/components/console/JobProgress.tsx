@@ -1,6 +1,7 @@
 "use client";
 
 import ui from "@/app/ui.module.css";
+import { ChartPlayerButton } from "./ChartPlayerDialog";
 import styles from "./console.module.css";
 import { DownloadButton } from "./DownloadButton";
 import job from "./job.module.css";
@@ -99,7 +100,17 @@ export function JobProgress({
       {pollError && <p className={`${styles.small} ${styles.muted}`}>{pollError}</p>}
 
       <div className={job.actions}>
-        {chart.status === "succeeded" && <DownloadButton jobId={chart.id} />}
+        {chart.status === "succeeded" && (
+          <>
+            <ChartPlayerButton
+              jobId={chart.id}
+              title={chart.title}
+              artist={chart.artist}
+              difficulties={chart.charts.map((c) => c.difficulty)}
+            />
+            <DownloadButton jobId={chart.id} />
+          </>
+        )}
         {active && (
           <button
             type="button"

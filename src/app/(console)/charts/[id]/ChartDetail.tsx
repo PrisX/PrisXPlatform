@@ -9,7 +9,7 @@ import { LocalTime } from "@/components/console/LocalTime";
 import { DifficultyChips, formatDuration } from "@/components/console/Page";
 import type { ChartObject } from "@/components/console/types";
 import { useChartJob } from "@/components/console/useChartJob";
-import { MODELS, MPR22_CONTROLS } from "@/lib/config";
+import { controlLabel, MODELS } from "@/lib/config";
 import styles from "../charts.module.css";
 
 const RERANK_LABEL: Record<string, string> = {
@@ -74,10 +74,7 @@ export function ChartDetail({ initial }: { initial: ChartObject }) {
                 <dt>Tuning</dt>
                 <dd>
                   {Object.entries(chart.controls)
-                    .map(([k, v]) => {
-                      const label = MPR22_CONTROLS.find((x) => x.key === k)?.label ?? k;
-                      return `${label} ${v}`;
-                    })
+                    .map(([k, v]) => `${controlLabel(chart.model, k)} ${v}`)
                     .join(" · ")}
                 </dd>
               </div>

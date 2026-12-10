@@ -1,9 +1,9 @@
 import {
+  controlsSpecForModel,
   DEFAULT_MODEL,
   DIFFICULTIES,
   MIN_BILLED_SECONDS,
   MODELS,
-  MPR22_CONTROLS,
   PRICE_CENTS_PER_AUDIO_MINUTE,
 } from "@/lib/config";
 import { formatUsd } from "@/lib/pricing";
@@ -27,7 +27,7 @@ export const GET = v1(async () => ({
       default_rerank: m.defaultRerank,
       controls: m.supportsControls
         ? Object.fromEntries(
-            MPR22_CONTROLS.map((c) => [
+            controlsSpecForModel(m.id).map((c) => [
               c.key,
               { default: c.default, min: c.min, max: c.max, step: c.step, label: c.label, description: c.description },
             ]),

@@ -22,7 +22,7 @@ All JSON. Times are seconds. Unknown job ids return `404 {"error": "not_found"}`
 ### `GET /health`
 
 ```json
-{ "ok": true, "busy": false, "queued": 0, "models": ["mpr-2.2", "mpr-2.0"], "default_model": "mpr-2.2" }
+{ "ok": true, "busy": false, "queued": 0, "models": ["mpr-2.5", "mpr-2.2", "mpr-2.0"], "default_model": "mpr-2.5" }
 ```
 
 ### `POST /jobs`
@@ -35,19 +35,19 @@ All JSON. Times are seconds. Unknown job ids return `404 {"error": "not_found"}`
 ```json
 {
   "platform_job_id": "chart_…",
-  "model": "mpr-2.2",
+  "model": "mpr-2.5",
   "title": "Song title",
   "artist": "Artist or null",
   "charts": [{ "difficulty": "MASTER", "level": 13.7 }, { "difficulty": "Re:MASTER", "level": 14.5 }],
   "rerank": "none",
-  "controls": { "fine_subdivision_bias": 0.55 },
+  "controls": { "prior_logit_bias": 0.3 },
   "seed": null
 }
 ```
 
-- `model` `mpr-2.2` (default) = Aria Next v3 + Embodied Sonata Next v2; `mpr-2.0` = legacy Aria 2.0 + Sonata 2.0 v2.1.
-- `controls` (optional, `mpr-2.2` only) accepts `prior_logit_bias`, `fine_subdivision_bias`, `prior_gamma`, `rhythm_temperature`, `type_prior_scale`, `tap_jack_penalty`.
-- `rerank` is `none` (default for both models) or `handsim2` (`mpr-2.0` only; `mpr-2.2` has built-in embodied two-hand modeling).
+- `model` `mpr-2.5` (default) = Aria 4.1 + ChoreoBase v2 Flagship 60M; `mpr-2.2` = Aria Next v3 + Embodied Sonata Next v2; `mpr-2.0` = legacy Aria 2.0 + Sonata 2.0 v2.1.
+- `controls` (optional) accepts `prior_logit_bias`, `rhythm_temperature`, `temperature`, `graze_penalty`, `skip_penalty`, `pre6f_penalty` for `mpr-2.5`, or `prior_logit_bias`, `fine_subdivision_bias`, `prior_gamma`, `rhythm_temperature`, `type_prior_scale`, `tap_jack_penalty` for `mpr-2.2`.
+- `rerank` is `none` (default for all models) or `handsim2` (`mpr-2.0` only; `mpr-2.5` and `mpr-2.2` model two-hand physics inside the decoder).
 - `difficulty` is one of `BASIC`, `ADVANCED`, `EXPERT`, `MASTER`, `Re:MASTER`; `level` is the target constant (1.0–15.0).
 
 Response `202`:

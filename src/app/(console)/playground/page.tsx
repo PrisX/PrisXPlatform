@@ -20,12 +20,12 @@ export default async function PlaygroundPage() {
       <PageHead
         lead="Playground."
         rest="Turn a song into a chart."
-        lede="Upload audio, choose difficulties and levels, and MPR 2.2 writes a simai chart for each one. Tune the chart feel or switch to MPR 2.0 anytime. You'll see the cost in credits before anything is charged."
+        lede="Upload audio, choose difficulties and levels, and MPR 2.5 writes a simai chart for each one — then preview it right in your browser or download the zip. Switch to MPR 2.2 or MPR 2.0 anytime."
       />
       <div className={styles.strip} aria-hidden="true">
         <ArtPanel motif="wave" tone="lilac" id="pg-audio" />
-        <ArtPanel motif="ring" tone="sky" id="pg-model" className={styles.stripMid} />
-        <ArtPanel motif="simai" tone="coral" id="pg-chart" />
+        <ArtPanel motif="choreo" tone="coral" id="pg-model" className={styles.stripMid} />
+        <ArtPanel motif="simai" tone="sky" id="pg-chart" />
       </div>
       <Playground initialJob={activeJob} balanceCents={user.balanceCents} />
     </>

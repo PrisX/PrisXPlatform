@@ -14,7 +14,7 @@ import {
   MAX_CHARTS_PER_JOB,
   MODELS,
   type ModelId,
-  MPR22_CONTROLS,
+  controlsSpecForModel,
   RESULT_TTL_SECONDS,
 } from "./config";
 import { createChargedJob, refundJob } from "./credits";
@@ -113,7 +113,7 @@ export async function quote(file: File, charts: ChartRequest["charts"]) {
   return { ...audio, charts: specs, costCents: jobCostCents(audio.duration, specs.length) };
 }
 
-/** Validates optional MPR 2.2 tuning controls against the exact origin bounds. */
+/** Validates optional model tuning controls against the exact origin bounds. */
 export function parseControls(
   modelId: ModelId,
   input: Record<string, unknown> | null | undefined,
@@ -124,17 +124,18 @@ export function parseControls(
   }
   const entries = Object.entries(input);
   if (!entries.length) return null;
-  if (modelId !== "mpr-2.2") {
-    throw new ApiError("invalid_request_error", "`controls` are only supported with mpr-2.2.");
+  const specs = controlsSpecForModel(modelId);
+  if (!specs.length) {
+    throw new ApiError("invalid_request_error", "`controls` are only supported with mpr-2.5 and mpr-2.2.");
   }
-  const byKey = new Map<string, (typeof MPR22_CONTROLS)[number]>(MPR22_CONTROLS.map((c) => [c.key, c]));
+  const byKey = new Map(specs.map((c) => [c.key, c]));
   const clean: Record<string, number> = {};
   for (const [key, raw] of entries) {
     const spec = byKey.get(key);
     if (!spec) {
       throw new ApiError(
         "invalid_request_error",
-        `Unknown control "${key}". Allowed: ${MPR22_CONTROLS.map((c) => c.key).join(", ")}.`,
+        `Unknown control "${key}" for ${modelId}. Allowed: ${specs.map((c) => c.key).join(", ")}.`,
       );
     }
     const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;

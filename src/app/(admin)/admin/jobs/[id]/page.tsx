@@ -7,6 +7,7 @@ import { JobLog } from "@/components/admin/JobLog";
 import { RERANK_LABEL } from "@/components/admin/labels";
 import { Person } from "@/components/admin/Person";
 import c from "@/components/console/console.module.css";
+import { ChartPlayerButton } from "@/components/console/ChartPlayerDialog";
 import { CopyButton } from "@/components/console/CopyButton";
 import { Credits } from "@/components/console/Credits";
 import { DownloadButton } from "@/components/console/DownloadButton";
@@ -14,7 +15,7 @@ import { ArrowLeft } from "@/components/console/Icons";
 import { LocalTime } from "@/components/console/LocalTime";
 import { DifficultyChips, formatDuration, Section } from "@/components/console/Page";
 import { StatusPill } from "@/components/console/StatusPill";
-import { MODELS, MPR22_CONTROLS } from "@/lib/config";
+import { controlLabel, MODELS } from "@/lib/config";
 import { isTerminal } from "@/lib/jobs";
 import { originLog } from "@/lib/origin";
 import { formatUsd } from "@/lib/pricing";
@@ -71,7 +72,16 @@ export default async function AdminJobPage({ params }: PageProps<"/admin/jobs/[i
         <div className={c.headActions}>
           {active && <CancelJob jobId={job.id} cost={formatUsd(job.costCents - job.refundedCents)} />}
           {job.status === "succeeded" && (
-            <DownloadButton jobId={job.id} src={`/admin/jobs/${encodeURIComponent(job.id)}/download`} />
+            <>
+              <ChartPlayerButton
+                jobId={job.id}
+                title={job.title}
+                artist={job.artist}
+                difficulties={job.charts.map((ch) => ch.difficulty)}
+                src={`/admin/jobs/${encodeURIComponent(job.id)}/download`}
+              />
+              <DownloadButton jobId={job.id} src={`/admin/jobs/${encodeURIComponent(job.id)}/download`} />
+            </>
           )}
         </div>
       </header>
@@ -116,10 +126,7 @@ export default async function AdminJobPage({ params }: PageProps<"/admin/jobs/[i
               <dt>Tuning</dt>
               <dd>
                 {Object.entries(job.controls)
-                  .map(([k, v]) => {
-                    const label = MPR22_CONTROLS.find((x) => x.key === k)?.label ?? k;
-                    return `${label} ${v}`;
-                  })
+                  .map(([k, v]) => `${controlLabel(job.model, k)} ${v}`)
                   .join(" · ")}
               </dd>
             </div>

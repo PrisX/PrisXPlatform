@@ -11,5 +11,9 @@ Not covered by that license, all rights reserved:
 
 The MPR models this platform serves are not part of this repository and are not licensed here.
 
-Third-party files keep their own licenses and owners: the fonts in assets/og/ (Hanken Grotesk,
-Lora, JetBrains Mono) are under the SIL Open Font License 1.1.
+Third-party files keep their own licenses and owners:
+- the fonts in assets/og/ (Hanken Grotesk, Lora, JetBrains Mono) are under the SIL Open Font License 1.1;
+- the embedded chart preview player in public/player/ is a trimmed build of Web mai Chart X
+  (https://github.com/Susuy0725/web-mai-chart-x) by Susuy0725, licensed under the GNU General
+  Public License v3.0 (see public/player/LICENSE and public/player/ATTRIBUTION.md), acknowledging
+  upstream MajdataViewAlpha, MajdataView, MajdataPlay and MajdataViewX.

@@ -77,6 +77,14 @@ export function DownloadIcon(p: IconProps) {
   );
 }
 
+export function PlayIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M5 3.5 12.5 8 5 12.5z" />
+    </Svg>
+  );
+}
+
 export function UploadIcon(p: IconProps) {
   return (
     <Svg {...p}>

@@ -7,12 +7,14 @@ import { Endpoint } from "@/components/docs/Endpoint";
 import { ParamTable } from "@/components/docs/ParamTable";
 import { BASE_URL } from "@/components/docs/shared";
 import {
+  controlsSpecForModel,
   DEFAULT_LEVEL,
   DEFAULT_MODEL,
   DIFFICULTIES,
   MIN_BILLED_SECONDS,
   MODELS,
   MPR22_CONTROLS,
+  MPR25_CONTROLS,
   PRICE_CENTS_PER_AUDIO_MINUTE,
 } from "@/lib/config";
 import { formatUsd } from "@/lib/pricing";
@@ -34,7 +36,7 @@ const response = JSON.stringify(
       default_rerank: m.defaultRerank,
       controls: m.supportsControls
         ? Object.fromEntries(
-            MPR22_CONTROLS.map((c) => [c.key, { default: c.default, min: c.min, max: c.max, step: c.step }]),
+            controlsSpecForModel(m.id).map((c) => [c.key, { default: c.default, min: c.min, max: c.max, step: c.step }]),
           )
         : null,
       difficulties: [...DIFFICULTIES],
@@ -55,7 +57,7 @@ export default function ModelsPage() {
       toc={[
         { id: "list", label: "List models" },
         { id: "object", label: "The model object" },
-        { id: "controls", label: "MPR 2.2 tuning controls" },
+        { id: "controls", label: "Tuning controls" },
         { id: "difficulties", label: "Difficulties and levels" },
         { id: "rerank", label: "Reranking" },
       ]}
@@ -65,9 +67,9 @@ export default function ModelsPage() {
         <span className="hl-rest">What is available and how it is configured.</span>
       </h1>
       <p>
-        The API defaults to <code>mpr-2.2</code> — Aria Next v3 (Mel-Band-RoFormer vocals, 49M) paired with Embodied
-        Sonata Next v2 (causal two-hand comfort field, 55M) and optional chart tuning controls. <code>mpr-2.0</code>{" "}
-        remains available if you want to compare against the previous release.
+        The API defaults to <code>mpr-2.5</code> — Aria 4.1 (200 Hz Transients + Mel-Band-RoFormer) paired with
+        clean-slate ChoreoBase v2 Flagship (60M, 2-Bar Slide-First, explicit two-hand tokens and 17-sensor 6-frame
+        arcade physics). <code>mpr-2.2</code> and <code>mpr-2.0</code> remain selectable for side-by-side comparison.
       </p>
 
       <h2 id="list">List models</h2>
@@ -103,7 +105,7 @@ console.log(data[0].id);`,
       <ParamTable
         caption="Model object fields"
         rows={[
-          { name: "id", type: "string", desc: <>The value to send as <code>model</code>: <code>mpr-2.2</code> (default) or <code>mpr-2.0</code>.</> },
+          { name: "id", type: "string", desc: <>The value to send as <code>model</code>: <code>mpr-2.5</code> (default), <code>mpr-2.2</code> or <code>mpr-2.0</code>.</> },
           { name: "object", type: "string", desc: <>Always <code>&quot;model&quot;</code>.</> },
           { name: "name", type: "string", desc: "Display name." },
           { name: "default", type: "boolean", desc: "True for the model used when a request omits `model`." },
@@ -123,7 +125,7 @@ console.log(data[0].id);`,
           {
             name: "controls",
             type: "object | null",
-            desc: <>Allowed tuning control keys with default, min, max and step (available on <code>mpr-2.2</code> only).</>,
+            desc: <>Allowed tuning control keys with default, min, max and step (available on <code>mpr-2.5</code> and <code>mpr-2.2</code>).</>,
           },
           { name: "difficulties", type: "string[]", desc: <>Difficulty names accepted in <code>charts[].difficulty</code>.</> },
           {
@@ -139,11 +141,26 @@ console.log(data[0].id);`,
         ]}
       />
 
-      <h2 id="controls">MPR 2.2 tuning controls</h2>
+      <h2 id="controls">Tuning controls</h2>
       <p>
-        With <code>mpr-2.2</code>, pass an optional JSON object in <code>controls</code> to adjust chart density, fine
-        subdivision detail, onset sharpness, rhythm freedom, slide/touch balance or jack protection. Any omitted key
-        uses its recommended default:
+        With <code>mpr-2.5</code>, pass an optional JSON object in <code>controls</code> to adjust onset density,
+        rhythm variety, pattern creativity, or real-cabinet slide anti-graze, active-skip and 6-frame pre-slide guards.
+        Any omitted key uses its recommended default:
+      </p>
+      <ParamTable
+        caption="MPR 2.5 tuning controls"
+        rows={MPR25_CONTROLS.map((ctrl) => ({
+          name: ctrl.key,
+          type: `${ctrl.min}..${ctrl.max}`,
+          desc: (
+            <>
+              <strong>{ctrl.label}</strong> (default <code>{ctrl.default}</code>) — {ctrl.description}
+            </>
+          ),
+        }))}
+      />
+      <p>
+        When using <code>mpr-2.2</code>, its six Sonata Next v2 knobs remain supported:
       </p>
       <ParamTable
         caption="MPR 2.2 tuning controls"
@@ -185,8 +202,8 @@ console.log(data[0].id);`,
       </p>
       <ul>
         <li>
-          <code>none</code> (default): the model output is used as is. For <code>mpr-2.2</code>, two-hand kinematics are
-          already built into Embodied Sonata Next v2, so <code>none</code> is the only option.
+          <code>none</code> (default): the model output is used as is. For <code>mpr-2.5</code> and <code>mpr-2.2</code>,
+          two-hand kinematics are built directly into the decoder, so <code>none</code> is the only option.
         </li>
         <li>
           <code>handsim2</code> (<code>mpr-2.0</code> only): applies experimental HandSim 2.0 candidate reranking on the
