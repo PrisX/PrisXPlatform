@@ -70,26 +70,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
         <LoginButtons googleEnabled={googleEnabled} />
 
-        <dl className={styles.accessGuide}>
-          <div className={styles.guideRow}>
-            <dt className={styles.guideKey}>Discord</dt>
-            <dd>
-              Automatic access for PrisX beta testers and partner server members. We never read messages or list other
-              servers.
-            </dd>
-          </div>
-          <div className={styles.guideRow}>
-            <dt className={styles.guideKey}>Google</dt>
-            <dd>
-              Sign in with Google, then unlock access with an invite code. Accounts sharing a verified email link
-              automatically.
-            </dd>
-          </div>
-        </dl>
-
         <p className={styles.fine}>
-          <strong>PrisX AI is a non-commercial research lab.</strong> Credits are a free closed-beta quota — they
-          cannot be bought, and there is no payment method on the platform.
+          <strong>Non-commercial research beta.</strong> Access via PrisX Discord or an invite code — credits are free
+          and never sold.
         </p>
       </section>
     </AuthFrame>

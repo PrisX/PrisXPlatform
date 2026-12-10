@@ -297,43 +297,6 @@
   color: var(--fg-2);
 }
 
-/* ---------------------------------------------------------------- compact hairline access guide */
-
-.accessGuide {
-  margin: 0;
-  display: grid;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.guideRow {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  align-items: baseline;
-  gap: 12px;
-  padding: 10px 0;
-  font-size: 0.84375rem;
-  line-height: 1.48;
-  color: var(--fg-2);
-}
-
-.guideRow + .guideRow {
-  border-top: 1px solid var(--line);
-}
-
-.guideRow dd {
-  margin: 0;
-}
-
-.guideKey {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.71875rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--fg);
-  white-space: nowrap;
-}
-
 /* ---------------------------------------------------------------- invite code box (/no-access) */
 
 .referral {
@@ -426,6 +389,8 @@
 }
 
 .fine {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
   font-size: 0.78125rem;
   line-height: 1.52;
   color: var(--fg-3);
@@ -528,11 +493,6 @@
 
   .title {
     font-size: 1.5625rem;
-  }
-
-  .guideRow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
   }
 
   .referralRow {
