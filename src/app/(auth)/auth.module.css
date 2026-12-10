@@ -1,224 +1,142 @@
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5
  *
- * Sign-in and no-access editorial studio layout:
- * Full-viewport ink stage with quiet top utility bar, gallery-framed specimen plate on the left,
- * and an unboxed, high-clarity authentication column on the right. Uses only locked tokens from
- * globals.css (zero inline colors, zero italic headings, full 320–1440px responsiveness).
+ * Sign-in and no-access: one refined unified card centred on graph-paper ink.
+ * Left half is a seamless full-bleed flat collage panel with an engraved plate and a quiet print
+ * stamp; right half holds the wordmark, headline, balanced Discord + Google sign-in controls,
+ * and scannable hairline access guide. Uses only locked tokens from globals.css.
  */
 
 .page {
   position: relative;
   min-height: 100svh;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: 1fr auto;
   grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: 40px 24px 18px;
   isolation: isolate;
   overflow-x: clip;
 }
 
-/* Soft architectural graph-paper canvas that fades out cleanly toward the viewport edges. */
 .paper {
   position: absolute;
   inset: 0;
   z-index: -1;
-  opacity: 0.72;
-  mask-image: radial-gradient(78% 72% at 32% 48%, black 18%, transparent 88%);
+  opacity: 0.82;
+  mask-image: radial-gradient(74% 68% at 50% 48%, black 30%, transparent 90%);
 }
 
-/* ---------------------------------------------------------------- top utility bar */
-
-.topbar {
-  width: min(100%, 1160px);
-  margin-inline: auto;
-  padding: 20px var(--gutter) 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.topBrand {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.35em;
-  font-size: 1.0625rem;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.topBrand > span:last-child {
-  color: var(--fg-2);
-  letter-spacing: -0.02em;
-}
-
-.topLinks {
-  display: inline-flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.topLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.875rem;
-  color: var(--fg-2);
-  white-space: nowrap;
-  transition: color 200ms var(--ease-out);
-}
-
-.topLink:hover {
-  color: var(--fg);
-}
-
-/* ---------------------------------------------------------------- split editorial stage */
-
-.stage {
-  width: min(100%, 1160px);
-  margin-inline: auto;
-  padding: clamp(24px, 4vh, 48px) var(--gutter);
+/* The single unified card. */
+.frame {
   align-self: center;
+  width: min(100%, 940px);
   display: grid;
-  grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
-  align-items: stretch;
-  gap: clamp(28px, 4.5vw, 68px);
-}
-
-/* ---------------------------------------------------------------- left gallery specimen plate */
-
-.specimen {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  border: 1px solid var(--line-2);
-  border-radius: calc(var(--radius) + 2px);
-  background: var(--bg-1);
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
   overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--bg-1);
+  box-shadow: 0 28px 80px color-mix(in srgb, var(--bg) 72%, transparent);
 }
 
-.plateBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 13px 18px;
-  border-bottom: 1px solid var(--line);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-2);
-}
-
-.plateKicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.plateTick {
-  color: var(--fg-3);
-  font-weight: 400;
-}
-
-.plateTag {
-  color: var(--fg-3);
-  white-space: nowrap;
-}
-
-.artWell {
-  padding: 14px;
+/* Seamless full-bleed collage left half with quiet fine-art print stamps in ink. */
+.artWrap {
+  position: relative;
   display: grid;
-  min-height: 360px;
+  min-height: 100%;
+  border-right: 1px solid var(--line);
 }
 
 .art {
   min-height: 100%;
-  border-radius: calc(var(--radius) - 4px);
-  border: 1px solid var(--line);
-  overflow: hidden;
 }
 
-/* Engraved plate settles once on arrival, never loops. */
+/* Engraved plate settles once on arrival, like a print being laid down. */
 .art svg {
-  padding: 9% 5%;
+  padding: 13% 6%;
   animation: settle 1050ms var(--ease-out);
 }
 
 @keyframes settle {
   from {
-    opacity: 0.85;
+    opacity: 0.88;
     transform: translateY(12px) scale(0.975);
   }
 }
 
-.specStrip {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-  background: var(--bg);
+.plateStampTop,
+.plateStampBottom {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--bg) 62%, transparent);
 }
 
-.specCell {
+.plateStampTop {
+  top: 16px;
+}
+
+.plateStampBottom {
+  bottom: 16px;
+}
+
+/* The right content column inside the card. */
+.card {
   display: grid;
-  gap: 3px;
-  padding: 12px 16px;
+  align-content: center;
+  gap: 22px;
+  min-width: 0;
+  padding: 46px 50px;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   min-width: 0;
 }
 
-.specCell + .specCell {
-  border-left: 1px solid var(--line);
+.brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.32em;
+  font-size: 1.0625rem;
+  white-space: nowrap;
 }
 
-.specLabel {
+.brand > span:last-child {
+  color: var(--fg-2);
+  letter-spacing: -0.02em;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--bg);
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.6875rem;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--fg-3);
-}
-
-.specValue {
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--fg);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ---------------------------------------------------------------- right auth column */
-
-.card {
-  display: grid;
-  align-content: center;
-  gap: 24px;
-  min-width: 0;
-  padding-block: 12px;
-  max-width: 500px;
-  width: 100%;
-}
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  background: var(--bg-1);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--fg-2);
+  white-space: nowrap;
 }
 
-.eyebrowDot {
+.badgeDot {
   width: 6px;
   height: 6px;
   border-radius: 999px;
@@ -226,17 +144,17 @@
   flex: none;
 }
 
-.eyebrowDot[data-tone="lilac"] {
+.badgeDot[data-tone="lilac"] {
   background: var(--lilac);
 }
 
-.eyebrowDot[data-tone="saffron"] {
+.badgeDot[data-tone="saffron"] {
   background: var(--saffron);
 }
 
 .title {
-  font-size: clamp(1.85rem, 1.35rem + 1.55vw, 2.55rem);
-  line-height: 1.1;
+  font-size: clamp(1.75rem, 1.35rem + 1vw, 2.0625rem);
+  line-height: 1.14;
   font-style: normal;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -244,30 +162,29 @@
 
 .body {
   color: var(--fg-2);
-  font-size: 0.96875rem;
-  line-height: 1.62;
-  max-width: 48ch;
+  font-size: 0.9375rem;
+  line-height: 1.58;
 }
 
 /* Signed-in identity chip on /no-access */
 .identity {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: fit-content;
   max-width: 100%;
-  padding: 7px 12px;
+  padding: 6px 11px;
   border-radius: 10px;
   border: 1px solid var(--line-2);
-  background: var(--bg-1);
-  font-size: 0.84375rem;
+  background: var(--bg);
+  font-size: 0.8125rem;
   color: var(--fg-2);
 }
 
 .identityEmail {
   color: var(--fg);
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.8125rem;
+  font-size: 0.78125rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -281,30 +198,30 @@
   border: 1px solid var(--line-2);
   background: var(--bg-2);
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.6875rem;
+  font-size: 0.65625rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--fg-2);
 }
 
-/* ---------------------------------------------------------------- sign-in provider stack */
+/* ---------------------------------------------------------------- sign-in provider buttons */
 
 .actions {
   display: grid;
-  gap: 11px;
+  gap: 10px;
 }
 
 .provider {
   position: relative;
   width: 100%;
-  height: 52px;
+  height: 48px;
   padding: 0 18px;
-  border-radius: 12px;
+  border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 0.96875rem;
+  font-size: 0.95rem;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -316,7 +233,7 @@
 }
 
 .provider:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.985);
 }
 
 .provider:disabled {
@@ -327,7 +244,7 @@
 .providerMain {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -339,9 +256,9 @@
 
 .providerHint {
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.72rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.04em;
-  padding: 3px 9px;
+  padding: 2px 9px;
   border-radius: 999px;
   white-space: nowrap;
   flex: none;
@@ -354,33 +271,33 @@
 }
 
 .providerPrimary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--fg) 88%, white);
-  border-color: color-mix(in srgb, var(--fg) 88%, white);
+  background: color-mix(in srgb, var(--fg) 86%, white);
+  border-color: color-mix(in srgb, var(--fg) 86%, white);
 }
 
 .providerPrimary .providerHint {
   background: color-mix(in srgb, var(--bg) 11%, transparent);
-  color: color-mix(in srgb, var(--bg) 78%, transparent);
+  color: color-mix(in srgb, var(--bg) 76%, transparent);
 }
 
 .providerSecondary {
   border: 1px solid var(--line-2);
-  background: var(--bg-1);
+  background: var(--bg-2);
   color: var(--fg);
 }
 
 .providerSecondary:hover:not(:disabled) {
-  background: var(--bg-2);
+  background: color-mix(in srgb, var(--fg) 7%, var(--bg-2));
   border-color: var(--line-3);
 }
 
 .providerSecondary .providerHint {
   border: 1px solid var(--line-2);
-  background: var(--bg);
+  background: var(--bg-1);
   color: var(--fg-2);
 }
 
-/* ---------------------------------------------------------------- clean hairline access guide */
+/* ---------------------------------------------------------------- compact hairline access guide */
 
 .accessGuide {
   margin: 0;
@@ -391,55 +308,55 @@
 
 .guideRow {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
+  grid-template-columns: 72px minmax(0, 1fr);
   align-items: baseline;
-  gap: 14px;
-  padding: 12px 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 0.84375rem;
+  line-height: 1.48;
   color: var(--fg-2);
-}
-
-.guideRow dd {
-  margin: 0;
 }
 
 .guideRow + .guideRow {
   border-top: 1px solid var(--line);
 }
 
+.guideRow dd {
+  margin: 0;
+}
+
 .guideKey {
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.75rem;
+  font-size: 0.71875rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--fg);
   white-space: nowrap;
 }
 
-/* ---------------------------------------------------------------- invite code module (/no-access) */
+/* ---------------------------------------------------------------- invite code box (/no-access) */
 
 .referral {
   display: grid;
-  gap: 12px;
-  padding: 18px;
-  border-radius: var(--radius);
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
   border: 1px solid var(--line-2);
-  background: var(--bg-1);
+  background: var(--bg);
 }
 
 .referralLabel {
   display: grid;
-  gap: 3px;
-  font-size: 0.875rem;
-  line-height: 1.48;
+  gap: 2px;
+  font-size: 0.84375rem;
+  line-height: 1.45;
   color: var(--fg-2);
 }
 
 .referralLabel strong {
   color: var(--fg);
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: 0.90625rem;
 }
 
 .referralRow {
@@ -450,20 +367,19 @@
 .referralInput {
   flex: 1;
   min-width: 0;
-  height: 44px;
-  padding: 0 14px;
+  height: 42px;
+  padding: 0 13px;
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.9375rem;
-  letter-spacing: 0.06em;
+  font-size: 0.90625rem;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  background: var(--bg);
+  background: var(--bg-1);
 }
 
 .referralBtn {
   flex: none;
-  height: 44px;
-  padding: 0 20px;
-  border-radius: 10px;
+  height: 42px;
+  padding: 0 18px;
   border: 0;
   cursor: pointer;
 }
@@ -477,8 +393,8 @@
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--moss);
-  background: color-mix(in srgb, var(--moss) 12%, var(--bg));
-  font-size: 0.875rem;
+  background: color-mix(in srgb, var(--moss) 12%, var(--bg-1));
+  font-size: 0.84375rem;
   color: var(--fg);
 }
 
@@ -490,10 +406,9 @@
 }
 
 .secondaryBtn {
-  flex: 1 1 180px;
+  flex: 1 1 170px;
   height: 44px;
   justify-content: center;
-  border-radius: 10px;
   background: transparent;
   cursor: pointer;
 }
@@ -501,18 +416,18 @@
 /* ---------------------------------------------------------------- error & fine print */
 
 .error {
-  padding: 12px 14px;
+  padding: 11px 13px;
   border-radius: 10px;
   border: 1px dashed var(--coral);
-  background: color-mix(in srgb, var(--coral) 10%, var(--bg-1));
-  font-size: 0.875rem;
-  line-height: 1.5;
+  background: color-mix(in srgb, var(--coral) 10%, var(--bg));
+  font-size: 0.84375rem;
+  line-height: 1.48;
   color: var(--fg);
 }
 
 .fine {
-  font-size: 0.8125rem;
-  line-height: 1.55;
+  font-size: 0.78125rem;
+  line-height: 1.52;
   color: var(--fg-3);
 }
 
@@ -521,105 +436,103 @@
   color: var(--fg-2);
 }
 
-/* ---------------------------------------------------------------- footer */
+/* ---------------------------------------------------------------- quiet footer under card */
 
 .footer {
-  width: min(100%, 1160px);
-  margin-inline: auto;
-  padding: 0 var(--gutter) 18px;
+  padding: 24px 0 10px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 0.78125rem;
+  justify-content: center;
+  gap: 8px 14px;
+  font-size: 0.8125rem;
   color: var(--fg-3);
+  text-align: center;
 }
 
-.footerMono {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.04em;
+.footerSep {
+  opacity: 0.45;
+}
+
+.footerLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fg-2);
+  white-space: nowrap;
+  transition: color 200ms var(--ease-out);
+}
+
+.footerLink:hover {
+  color: var(--fg);
 }
 
 /* ---------------------------------------------------------------- responsive breakpoints */
 
-/* Short desktop / laptop screens: keep the entire split stage cleanly above the fold. */
-@media (min-width: 861px) and (max-height: 820px) {
-  .topbar {
-    padding-top: 14px;
-  }
-
-  .stage {
-    padding-block: 16px;
-  }
-
-  .artWell {
-    min-height: 300px;
+/* Short laptop screens: tighten vertical padding so the whole card sits cleanly without scrolling. */
+@media (min-width: 861px) and (max-height: 840px) {
+  .page {
+    padding-top: 24px;
   }
 
   .card {
+    padding: 34px 42px;
     gap: 18px;
   }
 
   .title {
-    font-size: clamp(1.7rem, 1.3rem + 1.2vw, 2.2rem);
+    font-size: 1.72rem;
   }
 }
 
-/* Tablet & mobile: single column with a compact specimen header above the auth controls. */
 @media (max-width: 860px) {
-  .stage {
-    grid-template-columns: minmax(0, 1fr);
-    align-self: start;
-    max-width: 520px;
-    padding-top: 20px;
-    gap: 24px;
+  .page {
+    padding: 20px 16px 12px;
   }
 
-  .artWell {
+  .frame {
+    width: min(100%, 490px);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .artWrap {
     min-height: 0;
-    padding: 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
 
   .art {
-    height: 164px;
+    min-height: 0;
+    height: 180px;
   }
 
   .art svg {
-    padding: 14px 0;
+    padding: 18px 0;
   }
 
   .card {
-    max-width: none;
-    padding-block: 0;
+    padding: 30px 28px;
     gap: 20px;
-  }
-
-  .footer {
-    max-width: 520px;
-    padding-top: 12px;
   }
 }
 
 @media (max-width: 520px) {
-  .topbar {
-    padding-top: 16px;
-  }
-
-  .topLinks {
-    gap: 14px;
-  }
-
   .art {
-    height: 136px;
+    height: 152px;
   }
 
-  .specStrip {
-    display: none;
+  .card {
+    padding: 24px 20px 26px;
+    gap: 18px;
+  }
+
+  .title {
+    font-size: 1.5625rem;
   }
 
   .guideRow {
     grid-template-columns: minmax(0, 1fr);
-    gap: 3px;
+    gap: 2px;
   }
 
   .referralRow {
@@ -630,15 +543,9 @@
     width: 100%;
     justify-content: center;
   }
-
-  .footer {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-  }
 }
 
-/* Narrow 320–440px phones: keep provider button labels strictly single-line. */
+/* Narrow 320–440px phones: keep button labels single-line. */
 @media (max-width: 440px) {
   .providerHint {
     display: none;
@@ -648,7 +555,7 @@
     justify-content: center;
   }
 
-  .plateTag {
+  .plateStampTop {
     display: none;
   }
 }

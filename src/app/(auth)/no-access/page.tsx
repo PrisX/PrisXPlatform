@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import ui from "@/app/ui.module.css";
 import { ArrowRight, SignOutIcon } from "@/components/console/Icons";
 import { SignOutButton } from "@/components/console/SignOutButton";
+import { Wordmark } from "@/components/Wordmark";
 import { db, schema } from "@/db";
 import type { AccessReason } from "@/lib/access";
 import { getSession } from "@/lib/auth";
@@ -18,7 +19,7 @@ const COPY: Record<AccessReason | "unknown", { lead: string; rest: string; body:
   invite_required: {
     lead: "Enter an invite code to continue.",
     rest: "Google accounts unlock with a beta invite.",
-    body: "Automatic server verification only checks Discord. Enter an invite code below to unlock closed-beta access immediately — or sign out and sign in with a Discord account in the PrisX server.",
+    body: "Automatic server verification only checks Discord. Enter an invite code below to unlock closed-beta access right away — or switch to a Discord account in the PrisX server.",
   },
   not_member: {
     lead: "You're not in a server that has access.",
@@ -51,12 +52,6 @@ const COPY: Record<AccessReason | "unknown", { lead: string; rest: string; body:
     body: "Enter an invite code below to unlock access right away, or sign in with a Discord account in the PrisX server or our partner community server.",
   },
 };
-
-const GATE_SPECS = [
-  { label: "Stage", value: "Closed beta" },
-  { label: "Unlock", value: "Invite code" },
-  { label: "Quota", value: "Free research grant" },
-];
 
 export default async function NoAccessPage({ searchParams }: PageProps<"/no-access">) {
   await connection();
@@ -121,16 +116,23 @@ export default async function NoAccessPage({ searchParams }: PageProps<"/no-acce
   return (
     <AuthFrame
       art={{ motif: "prism", tone: "lilac" }}
-      plate={{
-        kicker: suspended ? "ACCOUNT · PAUSED" : "GATE · CLOSED BETA",
-        tag: suspended ? "SUSPENDED" : "INVITE ACCESS",
-        specs: GATE_SPECS,
+      stamp={{
+        topLeft: suspended ? "ACCOUNT · PAUSED" : "GATE · BETA",
+        topRight: suspended ? "LOCKED" : "INVITE",
+        bottomLeft: "PRISX AI",
+        bottomRight: "CLOSED BETA",
       }}
     >
       <section className={styles.card} aria-labelledby="no-access-title">
-        <div className={styles.eyebrow}>
-          <span className={styles.eyebrowDot} data-tone={suspended ? "saffron" : "lilac"} aria-hidden="true" />
-          {suspended ? "Account paused" : "Closed beta access"}
+        <div className={styles.cardHeader}>
+          <p className={styles.brand}>
+            <Wordmark />
+            <span>Platform</span>
+          </p>
+          <span className={styles.badge}>
+            <span className={styles.badgeDot} data-tone={suspended ? "saffron" : "lilac"} aria-hidden="true" />
+            {suspended ? "Paused" : "Invite gate"}
+          </span>
         </div>
 
         <h1 className={styles.title} id="no-access-title">

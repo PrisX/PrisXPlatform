@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { Wordmark } from "@/components/Wordmark";
 import { getSession, isGoogleAuthConfigured } from "@/lib/auth";
 import { AuthFrame } from "../AuthFrame";
 import styles from "../auth.module.css";
@@ -17,12 +18,6 @@ function errorText(code: string | undefined): string | null {
   }
   return "Sign-in didn't finish. Try again, and if it keeps failing, let us know on the PrisX Discord server.";
 }
-
-const LOGIN_SPECS = [
-  { label: "Models", value: "MPR 2.5 · 2.2 · 2.0" },
-  { label: "Output", value: "simai · maidata.txt" },
-  { label: "Access", value: "Discord or Invite" },
-];
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // Signed in already: go on to the console (which sends anyone the gate refuses to /no-access).
@@ -43,17 +38,28 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <AuthFrame
       art={{ motif: "choreo", tone: "coral" }}
-      plate={{ kicker: "PLATE · MPR 2.5", tag: "CHOREOBASE V2", specs: LOGIN_SPECS }}
+      stamp={{
+        topLeft: "PLATE · 04",
+        topRight: "MPR 2.5",
+        bottomLeft: "CHOREOBASE V2",
+        bottomRight: "SIMAI",
+      }}
     >
       <section className={styles.card} aria-labelledby="login-title">
-        <div className={styles.eyebrow}>
-          <span className={styles.eyebrowDot} aria-hidden="true" />
-          Closed beta
+        <div className={styles.cardHeader}>
+          <p className={styles.brand}>
+            <Wordmark />
+            <span>Platform</span>
+          </p>
+          <span className={styles.badge}>
+            <span className={styles.badgeDot} aria-hidden="true" />
+            Closed beta
+          </span>
         </div>
 
         <h1 className={styles.title} id="login-title">
-          <span className="hl-lead">Turn any song into a playable chart.</span>
-          <span className="hl-rest"> Sign in to the PrisX AI Platform.</span>
+          <span className="hl-lead">Sign in to chart a song.</span>
+          <span className="hl-rest"> MPR 2.5 turns audio into a maimai DX chart.</span>
         </h1>
 
         {message && (
@@ -68,15 +74,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <div className={styles.guideRow}>
             <dt className={styles.guideKey}>Discord</dt>
             <dd>
-              Automatic access for PrisX beta testers and partner community members. We never read messages or list
-              other servers.
+              Automatic access for PrisX beta testers and partner server members. We never read messages or list other
+              servers.
             </dd>
           </div>
           <div className={styles.guideRow}>
             <dt className={styles.guideKey}>Google</dt>
             <dd>
-              Sign in with any Google account, then enter an invite code to unlock beta access. Accounts sharing a
-              verified email link automatically.
+              Sign in with Google, then unlock access with an invite code. Accounts sharing a verified email link
+              automatically.
             </dd>
           </div>
         </dl>
