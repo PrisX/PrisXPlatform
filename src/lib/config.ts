@@ -357,7 +357,8 @@ export const MODELS = [
   {
     id: "mpr-2.5",
     name: "MPR 2.5",
-    badge: "Recommended",
+    badge: "Default",
+    tagline: "ChoreoBase v2 Flagship · balanced 2-Bar Slide-First & 17-sensor arcade physics",
     description:
       "Aria 4.1 (200 Hz Transients + Mel-Band-RoFormer) paired with clean-slate ChoreoBase v2 Flagship (60M, 2-Bar Slide-First, explicit L/R & SWEEP hand tokens, and 17-sensor 6-frame real-cabinet physics).",
     components: { aria: "4.1", choreobase: "v2-flagship" },
@@ -366,9 +367,22 @@ export const MODELS = [
     supportsControls: true,
   },
   {
+    id: "mpr-2.5-sft",
+    name: "MPR 2.5 SFT",
+    badge: "SFT v1",
+    tagline: "Experimental Stage-2 SFT · richer curved/compound slides & stronger Re:MASTER separation",
+    description:
+      "First Stage-2 SFT fine-tune of ChoreoBase v2 on curated 04–PRiSM+ official & gold charts. Richer curved/compound slides, sharper EXPERT/MASTER/Re:MASTER separation, and lower pre-6F graze; Touch notes are currently lighter.",
+    components: { aria: "4.1", choreobase: "v2-sft-v1" },
+    rerank: ["none"] as const,
+    defaultRerank: "none" as const,
+    supportsControls: true,
+  },
+  {
     id: "mpr-2.2",
     name: "MPR 2.2",
     badge: "Previous",
+    tagline: "Embodied Sonata Next v2 · causal two-hand comfort field & tunable knobs",
     description:
       "Aria Next v3 (Mel-Band-RoFormer vocals, 49M) paired with Embodied Sonata Next v2 (built-in causal two-hand comfort field, 55M) and tunable chart controls.",
     components: { aria: "next-v3-soup", sonata: "next-v2" },
@@ -380,6 +394,7 @@ export const MODELS = [
     id: "mpr-2.0",
     name: "MPR 2.0",
     badge: "Legacy",
+    tagline: "Aria 2.0 + Sonata 2.0 v2.1 · optional HandSim 2.0 reranking",
     description:
       "MPR Aria 2.0 (when notes happen) with MPR Sonata 2.0 v2.1 (what and where each note is). Optional HandSim 2.0 reranking.",
     components: { aria: "2.0", sonata: "2.0-v2.1", handsim: "2.0" },
@@ -406,7 +421,7 @@ export type ControlSpec = {
 };
 
 export function controlsSpecForModel(modelId: string): readonly ControlSpec[] {
-  if (modelId === "mpr-2.5") return MPR25_CONTROLS;
+  if (modelId === "mpr-2.5" || modelId === "mpr-2.5-sft") return MPR25_CONTROLS;
   if (modelId === "mpr-2.2") return MPR22_CONTROLS;
   return [];
 }

@@ -222,7 +222,7 @@ const server = createServer(async (req, res) => {
         ok: true,
         busy: current !== null,
         queued: queue.length,
-        models: ["mpr-2.5", "mpr-2.2", "mpr-2.0"],
+        models: ["mpr-2.5", "mpr-2.5-sft", "mpr-2.2", "mpr-2.0"],
         default_model: "mpr-2.5",
       });
     }

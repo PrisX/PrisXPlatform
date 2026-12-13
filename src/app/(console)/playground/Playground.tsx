@@ -8,6 +8,7 @@ import c from "@/components/console/console.module.css";
 import { Credits } from "@/components/console/Credits";
 import { ArrowRight, CloseIcon, UploadIcon } from "@/components/console/Icons";
 import { JobProgress } from "@/components/console/JobProgress";
+import { ModelSelect } from "@/components/console/ModelSelect";
 import { formatDuration } from "@/components/console/Page";
 import { errorMessage, type ChartObject } from "@/components/console/types";
 import { postForm } from "@/components/console/upload";
@@ -140,13 +141,14 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
 
   const activeModel = MODELS.find((m) => m.id === model) ?? MODELS[0];
   const supportsRerank = (activeModel.rerank as readonly string[]).includes("handsim2");
+  const isMpr25Family = model === "mpr-2.5" || model === "mpr-2.5-sft";
   const controlSpecs: readonly ControlSpec[] =
-    model === "mpr-2.5" ? MPR25_CONTROLS : model === "mpr-2.2" ? MPR22_CONTROLS : [];
+    isMpr25Family ? MPR25_CONTROLS : model === "mpr-2.2" ? MPR22_CONTROLS : [];
   const controlDefaults: Record<string, number> =
-    model === "mpr-2.5" ? MPR25_CONTROL_DEFAULTS : MPR22_CONTROL_DEFAULTS;
-  const controlPresets = model === "mpr-2.5" ? MPR25_PRESETS : model === "mpr-2.2" ? MPR22_PRESETS : [];
-  const controls = model === "mpr-2.5" ? mpr25Controls : mpr22Controls;
-  const setControls = model === "mpr-2.5" ? setMpr25Controls : setMpr22Controls;
+    isMpr25Family ? MPR25_CONTROL_DEFAULTS : MPR22_CONTROL_DEFAULTS;
+  const controlPresets = isMpr25Family ? MPR25_PRESETS : model === "mpr-2.2" ? MPR22_PRESETS : [];
+  const controls = isMpr25Family ? mpr25Controls : mpr22Controls;
+  const setControls = isMpr25Family ? setMpr25Controls : setMpr22Controls;
   const activePreset =
     controlSpecs.length > 0
       ? (controlPresets.find((p) => controlsEqual(controlSpecs, controls, p.values)) ?? null)
@@ -451,33 +453,9 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
         {/* ---------------------------------------------------------------- model & tuning */}
         <fieldset className={styles.group} disabled={disabled}>
           <legend className={styles.legend}>
-            Model <span>MPR 2.5 is the recommended default; MPR 2.2 and MPR 2.0 stay available to compare</span>
+            Model <span>Pick a model — MPR 2.5 is default, MPR 2.5 SFT is open for testing</span>
           </legend>
-          <div className={styles.models} role="radiogroup" aria-label="Model">
-            {MODELS.map((m) => {
-              const on = m.id === model;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  className={styles.modelCard}
-                  data-on={on || undefined}
-                  data-primary={m.id === DEFAULT_MODEL || undefined}
-                  onClick={() => setModel(m.id)}
-                >
-                  <div className={styles.modelHead}>
-                    <span className={styles.modelName}>{m.name}</span>
-                    <span className={styles.modelBadge} data-primary={m.id === DEFAULT_MODEL || undefined}>
-                      {m.badge}
-                    </span>
-                  </div>
-                  <p className={styles.modelDesc}>{m.description}</p>
-                </button>
-              );
-            })}
-          </div>
+          <ModelSelect value={model} onChange={setModel} disabled={disabled} />
 
           {activeModel.supportsControls && (
             <div className={styles.tuning}>
