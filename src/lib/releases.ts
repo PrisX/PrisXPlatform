@@ -27,7 +27,7 @@ export const NEWS_ENTRIES: readonly NewsEntry[] = [
     highlights: [
       "Sonata 4.1 SFT achieves 0/16 infeasible charts, 0/16 hand overloads, 0.290 median HandSim 3.0 awkwardness (lower than human GT 0.403), and a 53% reduction in strict slide defects over Base.",
       "New 33-sensor decoder guards block stacked same-star slide branches, prevent Touch hits on launching slide sensors, and eliminate mid-song Slide-Pass dead ends.",
-      "RLHF Arena launches with tiered rewards: +$1.00 credits for blind A/B preference votes, +$2.00 for verified chart edits from A/B, and +$3.00 for verified scratch rewrites — with no daily cap.",
+      "RLHF Arena launches with tiered rewards: +$1.00 credits (1×) for blind A/B preference votes, +$5.00 (5×) for verified chart edits from A/B, and +$10.00 (10×) for verified scratch rewrites — with no daily cap.",
     ],
     cta: { label: "Open RLHF Arena", href: "/rlhf" },
   },

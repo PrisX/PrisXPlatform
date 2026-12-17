@@ -25,8 +25,8 @@ import {
  * - Stateless HMAC-signed clip assignment tokens (prevents forging swap state or clip ids).
  * - Tiered credit rewards with NO daily cap:
  *     1x = $1.00 (100 cents) for blind A/B preference vote
- *     2x = $2.00 (200 cents) for verified edit starting from A or B
- *     3x = $3.00 (300 cents) for verified scratch rewrite
+ *     5x = $5.00 (500 cents) for verified edit starting from A or B
+ *     10x = $10.00 (1000 cents) for verified scratch rewrite
  * - Single-statement Neon CTE atomic insert + clip counter bump + credit grant + ledger row.
  */
 
@@ -431,11 +431,11 @@ export async function submitRlhfFeedback(input: SubmitRlhfInput): Promise<Submit
   } else if (canonicalEditMode === "rewrite") {
     rewardCents = RLHF_REWRITE_REWARD_CENTS;
     rewardTier = "rewrite";
-    ledgerNote = `RLHF scratch rewrite (3x): ${clip.songTitle}`;
+    ledgerNote = `RLHF scratch rewrite (10x): ${clip.songTitle}`;
   } else if (canonicalEditMode === "edit_a" || canonicalEditMode === "edit_b") {
     rewardCents = RLHF_EDIT_REWARD_CENTS;
     rewardTier = "edit";
-    ledgerNote = `RLHF chart edit (2x): ${clip.songTitle}`;
+    ledgerNote = `RLHF chart edit (5x): ${clip.songTitle}`;
   }
 
   const submissionId = newId("rlhf");

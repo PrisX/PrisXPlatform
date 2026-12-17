@@ -33,12 +33,12 @@ export const AUDIO_EXTENSIONS = [".mp3", ".wav", ".flac", ".ogg", ".m4a"] as con
 /**
  * RLHF Arena tiered credit rewards (no daily cap).
  *  - Blind A/B vote (or tie / both bad): 1x = $1.00
- *  - Verified edit starting from Version A or B: 2x = $2.00
- *  - Verified rewrite written from scratch: 3x = $3.00
+ *  - Verified edit starting from Version A or B: 5x = $5.00
+ *  - Verified rewrite written from scratch: 10x = $10.00
  */
 export const RLHF_VOTE_REWARD_CENTS = 100;
-export const RLHF_EDIT_REWARD_CENTS = 200;
-export const RLHF_REWRITE_REWARD_CENTS = 300;
+export const RLHF_EDIT_REWARD_CENTS = 500;
+export const RLHF_REWRITE_REWARD_CENTS = 1000;
 /** Minimum playback watch time (seconds) on each candidate before submitting a blind vote. */
 export const RLHF_MIN_LISTEN_SECONDS = 3;
 

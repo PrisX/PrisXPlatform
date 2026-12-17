@@ -48,7 +48,7 @@ export default async function AdminRlhfPage() {
           label="Credits awarded"
           chip="No cap"
           value={`$${formatUsd(summary.submissions.totalRewardsCents)}`}
-          context="Tiered 1× ($1) / 2× ($2) / 3× ($3)"
+          context="Tiered 1× ($1) / 5× ($5) / 10× ($10)"
         />
         <StatCard
           id="rlhf-cal"
@@ -122,10 +122,10 @@ export default async function AdminRlhfPage() {
                   Total
                 </th>
                 <th scope="col" className={c.right}>
-                  Edits (2×)
+                  Edits (5×)
                 </th>
                 <th scope="col" className={c.right}>
-                  Rewrites (3×)
+                  Rewrites (10×)
                 </th>
                 <th scope="col" className={c.right}>
                   Calibration

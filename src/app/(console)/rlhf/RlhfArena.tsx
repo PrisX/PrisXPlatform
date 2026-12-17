@@ -418,8 +418,8 @@ export function RlhfArena({
           </div>
           <div className={styles.rewardCard}>
             <span className={styles.rewardLabel}>Reward tiers</span>
-            <strong className={`${styles.rewardValue} num`}>$1 / $2 / $3</strong>
-            <span className={styles.rewardSub}>Vote 1× · Edit 2× · Rewrite 3×</span>
+            <strong className={`${styles.rewardValue} num`}>$1 / $5 / $10</strong>
+            <span className={styles.rewardSub}>Vote 1× · Edit 5× · Rewrite 10×</span>
           </div>
           <div className={styles.rewardCard}>
             <span className={styles.rewardLabel}>Mode</span>
@@ -465,8 +465,8 @@ export function RlhfArena({
   const clip = assignment?.clip;
   const rewards = assignment?.rewards ?? {
     voteCents: 100,
-    editCents: 200,
-    rewriteCents: 300,
+    editCents: 500,
+    rewriteCents: 1000,
     minListenSeconds: 3,
   };
   const watchedLeftOk = listenLeft >= rewards.minListenSeconds;
@@ -493,12 +493,12 @@ export function RlhfArena({
         <div className={styles.rewardCard}>
           <span className={styles.rewardLabel}>Edit from A or B</span>
           <strong className={`${styles.rewardValue} num`}>+${formatUsd(rewards.editCents)}</strong>
-          <span className={styles.rewardSub}>2× · fix phrasing in simai</span>
+          <span className={styles.rewardSub}>5× · fix phrasing in simai</span>
         </div>
         <div className={styles.rewardCard}>
           <span className={styles.rewardLabel}>Write from scratch</span>
           <strong className={`${styles.rewardValue} num`}>+${formatUsd(rewards.rewriteCents)}</strong>
-          <span className={styles.rewardSub}>3× · original 4-bar chart</span>
+          <span className={styles.rewardSub}>10× · original 4-bar chart</span>
         </div>
         <div className={styles.rewardCard}>
           <span className={styles.rewardLabel}>Your RLHF total</span>
@@ -715,7 +715,7 @@ export function RlhfArena({
                       { id: "left", title: "Version A is better", sub: "Cleaner flow or timing" },
                       { id: "right", title: "Version B is better", sub: "Cleaner flow or timing" },
                       { id: "tie", title: "About the same", sub: "Both are solid" },
-                      { id: "both_bad", title: "Both need work", sub: "Consider fixing below (2×–3×)" },
+                      { id: "both_bad", title: "Both need work", sub: "Consider fixing below (5×–10×)" },
                     ] as const
                   ).map((opt) => (
                     <button
@@ -755,15 +755,15 @@ export function RlhfArena({
               <div className={styles.block}>
                 <div className={styles.blockHead}>
                   <h3 className={styles.blockTitle}>2. Improve or write your own chart (simai)</h3>
-                  <span className={styles.blockHint}>2×–3× credit reward</span>
+                  <span className={styles.blockHint}>5×–10× credit reward</span>
                 </div>
                 <div className={styles.editModes}>
                   {(
                     [
                       { id: "none", label: "Vote only", mult: `$${formatUsd(rewards.voteCents)} (1×)` },
-                      { id: "edit_left", label: "Edit from A", mult: `$${formatUsd(rewards.editCents)} (2×)` },
-                      { id: "edit_right", label: "Edit from B", mult: `$${formatUsd(rewards.editCents)} (2×)` },
-                      { id: "rewrite", label: "Write from scratch", mult: `$${formatUsd(rewards.rewriteCents)} (3×)` },
+                      { id: "edit_left", label: "Edit from A", mult: `$${formatUsd(rewards.editCents)} (5×)` },
+                      { id: "edit_right", label: "Edit from B", mult: `$${formatUsd(rewards.editCents)} (5×)` },
+                      { id: "rewrite", label: "Write from scratch", mult: `$${formatUsd(rewards.rewriteCents)} (10×)` },
                     ] as const
                   ).map((m) => (
                     <button
