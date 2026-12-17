@@ -21,6 +21,7 @@ import styles from "./rlhf.module.css";
 type ActiveSide = "left" | "right" | "custom";
 type UiChoice = "left" | "right" | "tie" | "both_bad";
 type UiEditMode = "none" | "edit_left" | "edit_right" | "rewrite";
+type EditorSurface = "visual" | "simai";
 
 type AuditResult = {
   ok: boolean;
@@ -52,6 +53,8 @@ export function RlhfArena({
 }) {
   const router = useRouter();
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const visualIframeRef = useRef<HTMLIFrameElement>(null);
+  const visualStudioRef = useRef<HTMLElement>(null);
 
   const [assignment, setAssignment] = useState<BlindClipAssignment | null>(initialAssignment);
   const [stats, setStats] = useState<UserRlhfStats>(initialStats);
@@ -68,6 +71,15 @@ export function RlhfArena({
   const activeSideRef = useRef<ActiveSide>("left");
   const audioLoadedClipRef = useRef<string | null>(null);
   const audioBufRef = useRef<{ clipId: string; buffer: ArrayBuffer; mime: string } | null>(null);
+  const [audioReadyClipId, setAudioReadyClipId] = useState<string | null>(null);
+
+  // Embedded Web mai Chart X visual editor state
+  const [editorSurface, setEditorSurface] = useState<EditorSurface>("visual");
+  const [visualReady, setVisualReady] = useState(false);
+  const [visualLoaded, setVisualLoaded] = useState(false);
+  const [visualError, setVisualError] = useState<string | null>(null);
+  const visualLoadedKeyRef = useRef<string | null>(null);
+  const editedSnippetRef = useRef<string>("");
 
   // Watch telemetry per blind side
   const [listenLeft, setListenLeft] = useState(0);
@@ -90,13 +102,32 @@ export function RlhfArena({
     activeSideRef.current = activeSide;
   }, [activeSide]);
 
-  // Listen to Web mai Chart X iframe lifecycle + playback progress heartbeats.
+  // Listen to Web mai Chart X preview & visual editor iframe messages.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
-      if (event.source !== iframeRef.current?.contentWindow) return;
       const msg = event.data;
       if (!msg || typeof msg !== "object") return;
+
+      if (event.source === visualIframeRef.current?.contentWindow) {
+        if (msg.type === "mpr-editor-ready") {
+          setVisualReady(true);
+        } else if (msg.type === "mpr-editor-loaded") {
+          setVisualLoaded(true);
+          setVisualError(null);
+        } else if (msg.type === "mpr-editor-error") {
+          setVisualError(typeof msg.message === "string" ? msg.message : "Could not load visual editor.");
+        } else if (msg.type === "mpr-editor-changed" && typeof msg.snippet === "string") {
+          if (msg.snippet !== editedSnippetRef.current) {
+            editedSnippetRef.current = msg.snippet;
+            setEditedSnippet(msg.snippet);
+            setAuditResult(null);
+          }
+        }
+        return;
+      }
+
+      if (event.source !== iframeRef.current?.contentWindow) return;
 
       if (msg.type === "mpr-player-ready") {
         setPlayerReady(true);
@@ -143,6 +174,7 @@ export function RlhfArena({
         const buffer = await res.arrayBuffer();
         if (controller.signal.aborted) return;
         audioBufRef.current = { clipId: clip.id, buffer, mime };
+        setAudioReadyClipId(clip.id);
         // Trigger send if iframe is already ready
         const win = iframeRef.current?.contentWindow;
         if (win && playerReady && audioLoadedClipRef.current !== clip.id) {
@@ -224,20 +256,79 @@ export function RlhfArena({
     [assignment, editedSnippet],
   );
 
+  // Sync clip audio + active draft snippet into embedded Web mai Chart X visual editor when active.
+  useEffect(() => {
+    if (!assignment || editMode === "none" || editorSurface !== "visual") return;
+    if (!visualReady || audioReadyClipId !== assignment.clip.id) return;
+    const clip = assignment.clip;
+    const cached = audioBufRef.current;
+    if (!cached || cached.clipId !== clip.id) return;
+    const loadKey = `${clip.id}:${editMode}`;
+    if (visualLoadedKeyRef.current === loadKey) return;
+    const win = visualIframeRef.current?.contentWindow;
+    if (!win) return;
+
+    visualLoadedKeyRef.current = loadKey;
+    const maidata = assembleClipMaidata(clip.headerTemplate, clip.slot, editedSnippetRef.current);
+    const copy = cached.buffer.slice(0);
+    win.postMessage(
+      {
+        type: "mpr-editor-load",
+        maidata,
+        audioBuffer: copy,
+        audioMime: cached.mime,
+        preferredDifficulty: clip.slot,
+        displayMode: "visual",
+      },
+      window.location.origin,
+      [copy],
+    );
+  }, [assignment, editMode, editorSurface, visualReady, audioReadyClipId]);
+
+  function switchEditorSurface(next: EditorSurface) {
+    if (next === editorSurface) return;
+    if (next === "visual") {
+      iframeRef.current?.contentWindow?.postMessage({ type: "mpr-pause" }, window.location.origin);
+      visualLoadedKeyRef.current = null;
+      setVisualReady(false);
+      setVisualLoaded(false);
+      setVisualError(null);
+    } else {
+      visualIframeRef.current?.contentWindow?.postMessage({ type: "mpr-editor-pause" }, window.location.origin);
+    }
+    setEditorSurface(next);
+  }
+
   function selectEditMode(next: UiEditMode) {
     if (!assignment) return;
     setEditMode(next);
     setAuditResult(null);
     setSubmitError(null);
+    let nextSnippet = "";
     if (next === "edit_left") {
-      setEditedSnippet(assignment.clip.left.snippet);
+      nextSnippet = assignment.clip.left.snippet;
       if (choice === null) setChoice("left");
     } else if (next === "edit_right") {
-      setEditedSnippet(assignment.clip.right.snippet);
+      nextSnippet = assignment.clip.right.snippet;
       if (choice === null) setChoice("right");
     } else if (next === "rewrite") {
-      setEditedSnippet(EMPTY_TEMPLATE(assignment.clip.bpm));
+      nextSnippet = EMPTY_TEMPLATE(assignment.clip.bpm);
       if (choice === null) setChoice("both_bad");
+    }
+    if (next !== "none") {
+      editedSnippetRef.current = nextSnippet;
+      setEditedSnippet(nextSnippet);
+      visualLoadedKeyRef.current = null;
+      setVisualLoaded(false);
+      setVisualError(null);
+      if (editorSurface === "visual") {
+        iframeRef.current?.contentWindow?.postMessage({ type: "mpr-pause" }, window.location.origin);
+        window.setTimeout(() => {
+          visualStudioRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 80);
+      }
+    } else {
+      visualIframeRef.current?.contentWindow?.postMessage({ type: "mpr-editor-pause" }, window.location.origin);
     }
   }
 
@@ -304,6 +395,7 @@ export function RlhfArena({
         remainingClips: Math.max(0, prev.remainingClips - 1),
       }));
       iframeRef.current?.contentWindow?.postMessage({ type: "mpr-pause" }, window.location.origin);
+      visualIframeRef.current?.contentWindow?.postMessage({ type: "mpr-editor-pause" }, window.location.origin);
       router.refresh(); // update sidebar & topbar balance pill immediately
     } catch {
       setSubmitError("Network error while submitting feedback. Try again.");
@@ -322,6 +414,11 @@ export function RlhfArena({
     setReasons([]);
     setEditMode("none");
     setEditedSnippet("");
+    editedSnippetRef.current = "";
+    visualLoadedKeyRef.current = null;
+    setVisualReady(false);
+    setVisualLoaded(false);
+    setVisualError(null);
     setComment("");
     setAuditResult(null);
     setListenLeft(0);
@@ -782,44 +879,100 @@ export function RlhfArena({
                 {editMode !== "none" && (
                   <div className={styles.editorBox}>
                     <div className={styles.editorBar}>
-                      <span>
-                        Editing <code>&amp;inote_{clip.slot}</code> · BPM {Math.round(clip.bpm)} locked
-                      </span>
+                      <div className={styles.surfaceToggle} role="tablist" aria-label="Chart editor mode">
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={editorSurface === "visual"}
+                          data-on={editorSurface === "visual" || undefined}
+                          className={styles.surfaceBtn}
+                          onClick={() => switchEditorSurface("visual")}
+                        >
+                          Visual Editor
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={editorSurface === "simai"}
+                          data-on={editorSurface === "simai" || undefined}
+                          className={styles.surfaceBtn}
+                          onClick={() => switchEditorSurface("simai")}
+                        >
+                          Raw Simai
+                        </button>
+                      </div>
                       <span className="num">~{draftNoteCount} notes</span>
                     </div>
-                    <textarea
-                      className={styles.editorTextarea}
-                      value={editedSnippet}
-                      onChange={(e) => {
-                        setEditedSnippet(e.target.value);
-                        setAuditResult(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                          e.preventDefault();
-                          switchVersion("custom", true);
-                        }
-                      }}
-                      spellCheck={false}
-                      aria-label="Simai snippet editor"
-                    />
-                    <div className={styles.editorActions}>
-                      <button
-                        type="button"
-                        className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
-                        onClick={() => switchVersion("custom", true)}
-                      >
-                        <PlayIcon size={12} /> Preview in player (Ctrl+Enter)
-                      </button>
-                      <button
-                        type="button"
-                        className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
-                        onClick={() => void runAudit()}
-                        disabled={auditing}
-                      >
-                        {auditing ? "Auditing…" : "Audit with HandSim 3.0"}
-                      </button>
-                    </div>
+
+                    {editorSurface === "visual" ? (
+                      <div className={styles.visualNoteHint}>
+                        <p className={`${c.small} ${c.muted}`}>
+                          Web mai Chart X visual timeline is open below — click to place/edit Tap, Hold, Slide, or Touch
+                          notes (or switch to syntax-highlighted simai inside it). Edits sync automatically.
+                        </p>
+                        <div className={styles.editorActions}>
+                          <button
+                            type="button"
+                            className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                            onClick={() =>
+                              visualStudioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+                            }
+                          >
+                            Jump to Visual Editor ↓
+                          </button>
+                          <button
+                            type="button"
+                            className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                            onClick={() => void runAudit()}
+                            disabled={auditing}
+                          >
+                            {auditing ? "Auditing…" : "Audit with HandSim 3.0"}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className={styles.editorBar}>
+                          <span>
+                            Editing <code>&amp;inote_{clip.slot}</code> · BPM {Math.round(clip.bpm)} locked
+                          </span>
+                        </div>
+                        <textarea
+                          className={styles.editorTextarea}
+                          value={editedSnippet}
+                          onChange={(e) => {
+                            editedSnippetRef.current = e.target.value;
+                            setEditedSnippet(e.target.value);
+                            setAuditResult(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                              e.preventDefault();
+                              switchVersion("custom", true);
+                            }
+                          }}
+                          spellCheck={false}
+                          aria-label="Simai snippet editor"
+                        />
+                        <div className={styles.editorActions}>
+                          <button
+                            type="button"
+                            className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                            onClick={() => switchVersion("custom", true)}
+                          >
+                            <PlayIcon size={12} /> Preview in player (Ctrl+Enter)
+                          </button>
+                          <button
+                            type="button"
+                            className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                            onClick={() => void runAudit()}
+                            disabled={auditing}
+                          >
+                            {auditing ? "Auditing…" : "Audit with HandSim 3.0"}
+                          </button>
+                        </div>
+                      </>
+                    )}
 
                     {auditResult && (
                       <div className={styles.auditBox} role="status">
@@ -890,6 +1043,75 @@ export function RlhfArena({
                 </button>
               </div>
             </section>
+
+            {editMode !== "none" && editorSurface === "visual" && (
+              <section
+                ref={visualStudioRef}
+                className={styles.visualStudio}
+                aria-label="Web mai Chart X Visual Editor"
+              >
+                <div className={styles.visualHead}>
+                  <div>
+                    <h3 className={styles.blockTitle}>
+                      Visual Chart Editor{" "}
+                      <span className={c.faint} style={{ fontWeight: 400 }}>
+                        · Web mai Chart X
+                      </span>
+                    </h3>
+                    <p className={`${c.small} ${c.faint}`}>
+                      {clip.songTitle} ({clip.difficulty} {clip.level.toFixed(1)} · BPM {Math.round(clip.bpm)} · Bars{" "}
+                      {clip.barStart}–{clip.barEnd}) — edits sync directly to your submission (~{draftNoteCount} notes)
+                    </p>
+                  </div>
+                  <div className={styles.editorActions}>
+                    <button
+                      type="button"
+                      className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                      onClick={() => switchEditorSurface("simai")}
+                    >
+                      Switch to Raw Simai
+                    </button>
+                    <button
+                      type="button"
+                      className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                      onClick={() => void runAudit()}
+                      disabled={auditing}
+                    >
+                      {auditing ? "Auditing…" : "Audit with HandSim 3.0"}
+                    </button>
+                    <button
+                      type="button"
+                      className={`${ui.pill} ${ui.pillLight} ${ui.pillSm} ${c.btnLight}`}
+                      disabled={submitting || !choice || !bothWatched}
+                      onClick={() => void handleSubmit()}
+                    >
+                      {submitting
+                        ? "Submitting…"
+                        : `Submit (+$${formatUsd(currentRewardCents)})`}
+                    </button>
+                  </div>
+                </div>
+
+                <div className={styles.visualFrameWrap}>
+                  {(!visualLoaded || visualError) && (
+                    <div className={styles.frameOverlay}>
+                      {visualError ? (
+                        <p className={c.error}>{visualError}</p>
+                      ) : (
+                        <p className={`${c.small} ${c.muted}`}>Loading Web mai Chart X visual editor…</p>
+                      )}
+                    </div>
+                  )}
+                  <iframe
+                    ref={visualIframeRef}
+                    src="/player/editor.html?embed=1&mode=visual"
+                    title="Web mai Chart X Visual Editor"
+                    className={styles.visualIframe}
+                    allow="fullscreen"
+                  />
+                </div>
+              </section>
+            )}
           </div>
         )
       )}

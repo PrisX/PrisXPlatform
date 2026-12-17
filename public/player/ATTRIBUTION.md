@@ -24,5 +24,11 @@ Web mai Chart X `_play` module (dated 2026-12-10):
    Space / ArrowLeft / ArrowRight playback shortcuts, and hide non-preview chrome (Project Manager,
    Google Drive sync, Settings modal, and AutoPlay mode toggle) while keeping Play/Pause, Restart,
    Timeline scrubbing, Playback speed, Fullscreen, and Difficulty switching.
-2. Trimmed editor-only scripts, duplicate `.wav` sound files (keeping `.ogg`/`.mp3`), and
-   substituted `Inter.ttf` for the `title` `@font-face` rule in `_play/main.css`.
+2. Added `editor.html?embed=1` mode (from upstream `index.html` + `Scripts/main.js`, dated 2026-12-17)
+   to embed Web mai Chart X's visual timeline & syntax-highlighted simai editor inside the PrisX
+   RLHF Arena via same-origin `postMessage` (`mpr-editor-load`, `mpr-editor-set-mode`,
+   `mpr-editor-set-snippet`, `mpr-editor-changed`), hiding project/Drive/extension chrome and
+   disabling IndexedDB persistence in embed mode.
+3. Trimmed MP4-export-only `Scripts/mediabunny.cjs`, duplicate `.wav` sound files (keeping
+   `.ogg`/`.mp3`), and substituted `Inter.ttf` for the `title` `@font-face` rule in `Styles/main.css`
+   and `_play/main.css`.

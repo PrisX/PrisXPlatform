@@ -2,6 +2,7 @@ import { popupWindow, clamp, simpleToast, defaultSyntaxColors, applySyntaxColors
 import { settingsConfig, isEasterEggUnlocked } from '../core/settingsConfig.js';
 import { t, setLang } from '../i18n.js';
 import { appContext } from '../core/appContext.js';
+import { eventBus, EVENTS } from '../core/eventBus.js';
 import { onThemeChange } from '../core/themeManager.js';
 import {
     KEYBINDING_CATEGORIES,
@@ -405,10 +406,11 @@ export function openSettingsModal(options = {}) {
                     infoEl.appendChild(nameEl);
 
                     const customized = isShortcutCustomized(def.id, workingMap);
-                    if (def.visualOnly || customized) {
+                    const showVisualScopeBadge = Boolean(def.visualOnly && def.category !== 'visual');
+                    if (showVisualScopeBadge || customized) {
                         const badges = document.createElement('div');
                         badges.className = 'popup-setting-kb-badges';
-                        if (def.visualOnly) {
+                        if (showVisualScopeBadge) {
                             const visualBadge = document.createElement('span');
                             visualBadge.className = 'popup-setting-kb-badge is-scope';
                             visualBadge.textContent = t('keybindings.visualOnlyBadge');
@@ -885,6 +887,15 @@ export function openSettingsModal(options = {}) {
 
     syncConditionalRows();
 
+    const unsubscribeLayoutReset = eventBus.on(EVENTS.LAYOUT_RESET, () => {
+        const heightRef = inputRefs.miniPreviewHeight;
+        if (heightRef && heightRef.el) {
+            const nextVal = settings.miniPreviewHeight ?? heightRef.def;
+            heightRef.el.value = nextVal;
+            if (heightRef.el._updateDisplay) heightRef.el._updateDisplay();
+        }
+    });
+
     if (typeof initialTab === 'string') {
         const matchedIdx = categoryTabIds.indexOf(initialTab);
         currentTabIndex = matchedIdx !== -1 ? matchedIdx : 0;
@@ -899,6 +910,7 @@ export function openSettingsModal(options = {}) {
         width: "85%",
         maxWidth: "560px",
         onClose: () => {
+            unsubscribeLayoutReset();
             stopKeybindingRecording();
             stopPreviewThemeSync();
             flushSettingsSave();
