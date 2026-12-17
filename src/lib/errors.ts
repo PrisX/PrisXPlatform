@@ -7,6 +7,7 @@ export type ApiErrorType =
   | "authentication_error"
   | "permission_error"
   | "not_found_error"
+  | "conflict_error"
   | "insufficient_credits_error"
   | "rate_limit_error"
   | "request_too_large"
@@ -19,6 +20,7 @@ const STATUS: Record<ApiErrorType, number> = {
   insufficient_credits_error: 402,
   permission_error: 403,
   not_found_error: 404,
+  conflict_error: 409,
   request_too_large: 413,
   rate_limit_error: 429,
   api_error: 500,

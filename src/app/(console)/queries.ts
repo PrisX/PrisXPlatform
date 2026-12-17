@@ -23,7 +23,7 @@ export type CreditSummary = {
 export async function creditSummary(userId: string): Promise<CreditSummary> {
   const [row] = await db()
     .select({
-      granted: int(sql`sum(${ledger.amountCents}) filter (where ${ledger.kind} in ('grant', 'adjust'))`),
+      granted: int(sql`sum(${ledger.amountCents}) filter (where ${ledger.kind} in ('grant', 'adjust', 'rlhf_reward'))`),
       charged: int(sql`-sum(${ledger.amountCents}) filter (where ${ledger.kind} = 'charge')`),
       refunded: int(sql`sum(${ledger.amountCents}) filter (where ${ledger.kind} = 'refund')`),
     })
@@ -92,7 +92,7 @@ export async function overviewStats(userId: string): Promise<OverviewStats> {
   const result = (await db().execute(sql`
     with l as (
       select
-        coalesce(sum(amount_cents) filter (where kind in ('grant', 'adjust')), 0)::int as granted,
+        coalesce(sum(amount_cents) filter (where kind in ('grant', 'adjust', 'rlhf_reward')), 0)::int as granted,
         coalesce(-sum(amount_cents) filter (where kind = 'charge'), 0)::int as charged,
         coalesce(sum(amount_cents) filter (where kind = 'refund'), 0)::int as refunded
       from credit_ledger

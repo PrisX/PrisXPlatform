@@ -111,3 +111,126 @@ export async function originLog(id: string): Promise<string | null> {
     return null;
   }
 }
+
+// ---------------------------------------------------------------- RLHF clip pool
+
+export type OriginRlhfStatus = {
+  pool_dir: string;
+  songs_dir: string | null;
+  songs_configured: boolean;
+  songs_count: number;
+  clip_count: number;
+  refilling: boolean;
+};
+
+export type OriginRlhfClip = {
+  clip_id: string;
+  song_title: string;
+  song_artist?: string | null;
+  song_hash: string;
+  difficulty: string;
+  level: number;
+  slot: number;
+  bpm: number;
+  first_sec: number;
+  duration_sec: number;
+  bar_start: number;
+  bar_end: number;
+  model_a: string;
+  model_b: string;
+  maidata_a: string;
+  maidata_b: string;
+  snippet_a: string;
+  snippet_b: string;
+  header_template: string;
+  meta_a?: Record<string, unknown>;
+  meta_b?: Record<string, unknown>;
+  is_calibration?: boolean;
+  calibration_expected?: string | null;
+  created_at?: string;
+};
+
+export type OriginEditAudit = {
+  ok: boolean;
+  error: string | null;
+  note_count?: number;
+  onset_count?: number;
+  slide_count?: number;
+  infeasible?: number;
+  overload?: number;
+  awkward_mean?: number;
+  strict_defects?: number;
+  warnings?: string[];
+};
+
+export async function originRlhfStatus(): Promise<OriginRlhfStatus | null> {
+  try {
+    const response = await call("/rlhf/status", {}, 5_000);
+    return response.ok ? ((await response.json()) as OriginRlhfStatus) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function originRlhfPool(limit = 200): Promise<{ status: OriginRlhfStatus; clips: OriginRlhfClip[] }> {
+  const response = await call(`/rlhf/pool?limit=${encodeURIComponent(String(limit))}`, {}, 20_000);
+  if (!response.ok) {
+    throw new ApiError("origin_unavailable_error", "Could not fetch RLHF clips from the origin.");
+  }
+  return (await response.json()) as { status: OriginRlhfStatus; clips: OriginRlhfClip[] };
+}
+
+export async function originRlhfClipAudio(originClipId: string, rangeHeader?: string | null): Promise<Response> {
+  const extra: Record<string, string> = {};
+  if (rangeHeader) extra.range = rangeHeader;
+  const response = await call(`/rlhf/clips/${encodeURIComponent(originClipId)}/audio`, { headers: extra }, 30_000);
+  if (!response.ok && response.status !== 206) {
+    throw new ApiError("origin_unavailable_error", "Could not load clip audio from the origin.");
+  }
+  return response;
+}
+
+export async function originRlhfValidateEdit(maidata: string, slot: number): Promise<OriginEditAudit | null> {
+  try {
+    const response = await call(
+      "/rlhf/validate-edit",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ maidata, slot }),
+      },
+      10_000,
+    );
+    if (!response.ok) return null;
+    return (await response.json()) as OriginEditAudit;
+  } catch {
+    return null;
+  }
+}
+
+export async function originRlhfRefill(opts: {
+  count?: number;
+  bars?: number;
+  songs_dir?: string;
+}): Promise<{ started: boolean; refilling: boolean; message?: string; count?: number; bars?: number }> {
+  const response = await call(
+    "/rlhf/pool/refill",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(opts),
+    },
+    10_000,
+  );
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new ApiError("invalid_request_error", `Origin rejected refill: ${text.slice(0, 240)}`);
+  }
+  return (await response.json()) as {
+    started: boolean;
+    refilling: boolean;
+    message?: string;
+    count?: number;
+    bars?: number;
+  };
+}

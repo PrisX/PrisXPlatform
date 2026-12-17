@@ -126,7 +126,7 @@ export function parseControls(
   if (!entries.length) return null;
   const specs = controlsSpecForModel(modelId);
   if (!specs.length) {
-    throw new ApiError("invalid_request_error", "`controls` are only supported with mpr-2.5, mpr-2.5-sft and mpr-2.2.");
+    throw new ApiError("invalid_request_error", "`controls` are only supported with sonata-4.1-sft and sonata-4.1.");
   }
   const byKey = new Map(specs.map((c) => [c.key, c]));
   const clean: Record<string, number> = {};

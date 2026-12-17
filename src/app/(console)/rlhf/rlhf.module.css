@@ -1,0 +1,474 @@
+.rewardStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.rewardCard {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-1);
+}
+
+.rewardLabel {
+  font-size: 0.78rem;
+  color: var(--fg-3);
+}
+
+.rewardValue {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+
+.rewardSub {
+  font-size: 0.78rem;
+  color: var(--fg-2);
+}
+
+.arena {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.playerPanel {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+}
+
+.clipHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.clipTitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.clipMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.switcher {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.switchBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg-2);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color 180ms var(--ease-out),
+    background-color 180ms var(--ease-out),
+    color 180ms var(--ease-out);
+}
+
+.switchBtn:hover:not(:disabled) {
+  border-color: var(--line-3);
+  color: var(--fg);
+}
+
+.switchBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.switchBtn[data-active] {
+  border-color: var(--fg);
+  background: var(--bg-2);
+  color: var(--fg);
+}
+
+.switchTitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.switchSub {
+  font-size: 0.75rem;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.switchBtn[data-watched] .switchSub {
+  color: var(--moss);
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 540px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #0a0a09;
+}
+
+.frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 10, 9, 0.82);
+  padding: 20px;
+  text-align: center;
+  color: var(--fg-2);
+  font-size: 0.9rem;
+}
+
+.playerFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+}
+
+.quickPlay {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.formPanel {
+  display: grid;
+  gap: 20px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+}
+
+.block {
+  display: grid;
+  gap: 10px;
+}
+
+.blockHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.blockTitle {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.blockHint {
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+}
+
+.choiceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.choiceBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg-2);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color 180ms var(--ease-out),
+    background-color 180ms var(--ease-out),
+    color 180ms var(--ease-out);
+}
+
+.choiceBtn:hover {
+  border-color: var(--line-3);
+  color: var(--fg);
+}
+
+.choiceBtn[data-on] {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.choiceBtn[data-on] span {
+  color: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+
+.choiceBtn strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.choiceBtn span {
+  font-size: 0.78rem;
+  color: var(--fg-3);
+}
+
+.reasonRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.reasonChip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+  color: var(--fg-2);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+
+.reasonChip:hover {
+  border-color: var(--line-3);
+  color: var(--fg);
+}
+
+.reasonChip[data-on] {
+  border-color: var(--fg);
+  background: var(--bg-2);
+  color: var(--fg);
+}
+
+.editModes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.editModeBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--fg-2);
+  font-size: 0.83rem;
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+
+.editModeBtn:hover {
+  border-color: var(--line-3);
+  color: var(--fg);
+}
+
+.editModeBtn[data-on] {
+  border-color: var(--fg);
+  background: var(--bg-2);
+  color: var(--fg);
+}
+
+.editMult {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.76rem;
+  color: var(--fg-3);
+}
+
+.editModeBtn[data-on] .editMult {
+  color: var(--saffron);
+}
+
+.editorBox {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.editorBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--fg-3);
+}
+
+.editorTextarea {
+  width: 100%;
+  min-height: 170px;
+  padding: 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--bg-1);
+  color: var(--fg);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.editorTextarea:focus {
+  outline: none;
+  border-color: var(--line-3);
+}
+
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.auditBox {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-1);
+  font-size: 0.8125rem;
+  color: var(--fg-2);
+}
+
+.auditMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.78rem;
+  color: var(--fg);
+}
+
+.commentInput {
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 0.875rem;
+  resize: vertical;
+}
+
+.submitBar {
+  display: grid;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.submitBtn {
+  width: 100%;
+  justify-content: center;
+}
+
+.revealCard {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+}
+
+.revealTitle {
+  font-size: 1.35rem;
+  letter-spacing: -0.025em;
+}
+
+.revealGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.revealItem {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.revealItem span {
+  font-size: 0.78rem;
+  color: var(--fg-3);
+}
+
+.revealItem strong {
+  font-size: 0.95rem;
+}
+
+@media (max-width: 1040px) {
+  .arena {
+    grid-template-columns: 1fr;
+  }
+
+  .rewardStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .choiceGrid,
+  .editModes,
+  .revealGrid,
+  .switcher {
+    grid-template-columns: 1fr;
+  }
+}

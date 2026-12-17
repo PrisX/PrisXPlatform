@@ -291,6 +291,38 @@ export function CloseIcon(p: IconProps) {
   );
 }
 
+/** Side-by-side comparison frames: the RLHF arena. */
+export function RlhfIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <rect x="2" y="3" width="5" height="10" rx="1.2" />
+      <rect x="9" y="3" width="5" height="10" rx="1.2" />
+      <path d="M4.5 6.5h.01M11.5 9.5h.01" />
+    </Svg>
+  );
+}
+
+/** Stacked cards / layers: the Model Card page. */
+export function ModelsIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M8 2.25 13.5 5.25 8 8.25 2.5 5.25z" />
+      <path d="m2.5 8.25 5.5 3 5.5-3" />
+      <path d="m2.5 11.25 5.5 3 5.5-3" />
+    </Svg>
+  );
+}
+
+/** Dispatch sheet: release news and changelog. */
+export function NewsIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
+      <path d="M5 6h6M5 9h6M5 11.5h3.5" />
+    </Svg>
+  );
+}
+
 /** Discord's mark, filled in currentColor (ink on the paper button). */
 export function DiscordMark({ size = 18 }: { size?: number }) {
   return (

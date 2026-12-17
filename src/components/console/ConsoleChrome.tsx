@@ -16,8 +16,11 @@ import {
   DocsIcon,
   JobsIcon,
   KeyIcon,
+  ModelsIcon,
+  NewsIcon,
   OverviewIcon,
   PlaygroundIcon,
+  RlhfIcon,
   SearchIcon,
   ShieldIcon,
   SignOutIcon,
@@ -43,6 +46,7 @@ const SECTIONS: { label: string; items: NavItem[] }[] = [
       { href: "/dashboard", label: "Overview", Icon: OverviewIcon },
       { href: "/playground", label: "Playground", Icon: PlaygroundIcon },
       { href: "/charts", label: "Charts", Icon: ChartsIcon },
+      { href: "/rlhf", label: "RLHF Arena", Icon: RlhfIcon },
     ],
   },
   {
@@ -55,6 +59,8 @@ const SECTIONS: { label: string; items: NavItem[] }[] = [
   {
     label: "Learn",
     items: [
+      { href: "/models", label: "Model Card", Icon: ModelsIcon },
+      { href: "/news", label: "News", Icon: NewsIcon },
       { href: "/docs", label: "Docs", Icon: DocsIcon, external: true },
       { href: "/docs/charts", label: "API reference", Icon: CodeIcon, external: true },
     ],
@@ -68,6 +74,7 @@ const ADMIN_SECTION: { label: string; items: NavItem[] } = {
     { href: "/admin", label: "Admin overview", Icon: ShieldIcon, exact: true },
     { href: "/admin/users", label: "Users", Icon: UsersIcon },
     { href: "/admin/jobs", label: "Jobs", Icon: JobsIcon },
+    { href: "/admin/rlhf", label: "RLHF Pool", Icon: RlhfIcon },
     { href: "/admin/codes", label: "Codes", Icon: TicketIcon },
     { href: "/admin/activity", label: "Activity", Icon: ActivityIcon },
   ],

@@ -28,6 +28,7 @@ const KIND: Record<string, string> = {
   charge: "Charge",
   refund: "Refund",
   adjust: "Adjustment",
+  rlhf_reward: "RLHF Reward",
 };
 
 /** The worked example from the API docs: a 2:34 song (154.2 s). */

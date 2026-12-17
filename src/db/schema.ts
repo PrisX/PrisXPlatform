@@ -107,9 +107,9 @@ export const creditLedger = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** Positive for grants and refunds, negative for charges. */
+    /** Positive for grants, refunds and RLHF rewards; negative for charges. */
     amountCents: integer("amount_cents").notNull(),
-    kind: text("kind", { enum: ["grant", "charge", "refund", "adjust"] }).notNull(),
+    kind: text("kind", { enum: ["grant", "charge", "refund", "adjust", "rlhf_reward"] }).notNull(),
     jobId: text("job_id"),
     note: text("note"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -261,6 +261,82 @@ export const creditCodeRedemption = pgTable(
   ],
 );
 
+export const rlhfClip = pgTable(
+  "rlhf_clip",
+  {
+    id: text("id").primaryKey(),
+    /** Clip identifier on the GPU origin (`state/rlhf-pool/<originClipId>`). */
+    originClipId: text("origin_clip_id").notNull().unique(),
+    songTitle: text("song_title").notNull(),
+    songArtist: text("song_artist"),
+    songHash: text("song_hash").notNull(),
+    difficulty: text("difficulty").notNull(),
+    level: real("level").notNull(),
+    slot: integer("slot").notNull(),
+    bpm: real("bpm").notNull(),
+    firstSec: real("first_sec").notNull(),
+    durationSec: real("duration_sec").notNull(),
+    barStart: integer("bar_start").notNull(),
+    barEnd: integer("bar_end").notNull(),
+    modelA: text("model_a").notNull(),
+    modelB: text("model_b").notNull(),
+    maidataA: text("maidata_a").notNull(),
+    maidataB: text("maidata_b").notNull(),
+    snippetA: text("snippet_a").notNull(),
+    snippetB: text("snippet_b").notNull(),
+    headerTemplate: text("header_template").notNull(),
+    metaA: jsonb("meta_a").$type<Record<string, unknown>>().notNull().default({}),
+    metaB: jsonb("meta_b").$type<Record<string, unknown>>().notNull().default({}),
+    isCalibration: boolean("is_calibration").notNull().default(false),
+    /** Canonical expected winner ("a" | "b") when isCalibration is true. */
+    calibrationExpected: text("calibration_expected"),
+    active: boolean("active").notNull().default(true),
+    voteCount: integer("vote_count").notNull().default(0),
+    editCount: integer("edit_count").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("rlhf_clip_active_votes_idx").on(t.active, t.voteCount),
+    index("rlhf_clip_song_hash_idx").on(t.songHash),
+  ],
+);
+
+export const rlhfSubmission = pgTable(
+  "rlhf_submission",
+  {
+    id: text("id").primaryKey(),
+    clipId: text("clip_id")
+      .notNull()
+      .references(() => rlhfClip.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** True when the UI displayed canonical B on the left and A on the right. */
+    swapped: boolean("swapped").notNull().default(false),
+    /** Preference in canonical A/B coordinates (already un-swapped). */
+    choice: text("choice", { enum: ["a", "b", "tie", "both_bad"] }).notNull(),
+    reasons: jsonb("reasons").$type<string[]>().notNull().default([]),
+    /** Canonical edit origin: none | edit_a | edit_b | rewrite. */
+    editMode: text("edit_mode", { enum: ["none", "edit_a", "edit_b", "rewrite"] }).notNull().default("none"),
+    editedSnippet: text("edited_snippet"),
+    editedMaidata: text("edited_maidata"),
+    editAudit: jsonb("edit_audit").$type<Record<string, unknown> | null>(),
+    comment: text("comment"),
+    listenASec: real("listen_a_sec").notNull().default(0),
+    listenBSec: real("listen_b_sec").notNull().default(0),
+    dwellSec: real("dwell_sec").notNull().default(0),
+    calibrationPassed: boolean("calibration_passed"),
+    rewardCents: integer("reward_cents").notNull().default(0),
+    ledgerId: text("ledger_id"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("rlhf_submission_clip_user_uidx").on(t.clipId, t.userId),
+    index("rlhf_submission_user_idx").on(t.userId, t.createdAt),
+    index("rlhf_submission_clip_idx").on(t.clipId, t.createdAt),
+  ],
+);
+
 export type User = typeof user.$inferSelect;
 export type ApiKey = typeof apiKey.$inferSelect;
 export type ChartJob = typeof chartJob.$inferSelect;
@@ -268,3 +344,5 @@ export type LedgerEntry = typeof creditLedger.$inferSelect;
 export type AuditEvent = typeof auditEvent.$inferSelect;
 export type ReferralCode = typeof referralCode.$inferSelect;
 export type CreditCode = typeof creditCode.$inferSelect;
+export type RlhfClip = typeof rlhfClip.$inferSelect;
+export type RlhfSubmission = typeof rlhfSubmission.$inferSelect;

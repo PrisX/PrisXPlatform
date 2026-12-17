@@ -25,12 +25,9 @@ import {
   MAX_AUDIO_SECONDS,
   MODELS,
   type ModelId,
-  MPR22_CONTROLS,
-  MPR22_CONTROL_DEFAULTS,
-  MPR22_PRESETS,
-  MPR25_CONTROLS,
-  MPR25_CONTROL_DEFAULTS,
-  MPR25_PRESETS,
+  SONATA41_CONTROLS,
+  SONATA41_CONTROL_DEFAULTS,
+  SONATA41_PRESETS,
 } from "@/lib/config";
 import { billedSeconds, chartCostCents } from "@/lib/pricing";
 import styles from "./playground.module.css";
@@ -104,10 +101,8 @@ function controlsEqual(
   return specs.every((ctrl) => Math.abs((a[ctrl.key] ?? ctrl.default) - (b[ctrl.key] ?? ctrl.default)) < 1e-6);
 }
 
-function formatKnob(key: string, val: number): string {
-  const fixed = val.toFixed(2);
-  if ((key === "fine_subdivision_bias" || key === "prior_logit_bias") && val > 0) return `+${fixed}`;
-  return fixed;
+function formatKnob(_key: string, val: number): string {
+  return val.toFixed(2);
 }
 
 export function Playground({ initialJob, balanceCents }: { initialJob: ChartObject | null; balanceCents: number }) {
@@ -126,11 +121,9 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const [model, setModel] = useState<ModelId>(DEFAULT_MODEL);
-  const [mpr25Controls, setMpr25Controls] = useState<Record<string, number>>({ ...MPR25_CONTROL_DEFAULTS });
-  const [mpr22Controls, setMpr22Controls] = useState<Record<string, number>>({ ...MPR22_CONTROL_DEFAULTS });
+  const [controls, setControls] = useState<Record<string, number>>({ ...SONATA41_CONTROL_DEFAULTS });
   const [showKnobs, setShowKnobs] = useState(false);
   const [charts, setCharts] = useState(initialLevels);
-  const [rerank, setRerank] = useState(false);
   const [seed, setSeed] = useState("");
 
   const [uploadPct, setUploadPct] = useState<number | null>(null);
@@ -140,15 +133,9 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
   const jobActive = job != null && !isTerminalStatus(job.status);
 
   const activeModel = MODELS.find((m) => m.id === model) ?? MODELS[0];
-  const supportsRerank = (activeModel.rerank as readonly string[]).includes("handsim2");
-  const isMpr25Family = model === "mpr-2.5" || model === "mpr-2.5-sft";
-  const controlSpecs: readonly ControlSpec[] =
-    isMpr25Family ? MPR25_CONTROLS : model === "mpr-2.2" ? MPR22_CONTROLS : [];
-  const controlDefaults: Record<string, number> =
-    isMpr25Family ? MPR25_CONTROL_DEFAULTS : MPR22_CONTROL_DEFAULTS;
-  const controlPresets = isMpr25Family ? MPR25_PRESETS : model === "mpr-2.2" ? MPR22_PRESETS : [];
-  const controls = isMpr25Family ? mpr25Controls : mpr22Controls;
-  const setControls = isMpr25Family ? setMpr25Controls : setMpr22Controls;
+  const controlSpecs: readonly ControlSpec[] = activeModel.supportsControls ? SONATA41_CONTROLS : [];
+  const controlDefaults: Record<string, number> = SONATA41_CONTROL_DEFAULTS;
+  const controlPresets = activeModel.supportsControls ? SONATA41_PRESETS : [];
   const activePreset =
     controlSpecs.length > 0
       ? (controlPresets.find((p) => controlsEqual(controlSpecs, controls, p.values)) ?? null)
@@ -280,7 +267,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
     form.set("model", model);
     if (title.trim()) form.set("title", title.trim());
     if (artist.trim()) form.set("artist", artist.trim());
-    form.set("rerank", supportsRerank && rerank ? "handsim2" : "none");
+    form.set("rerank", "none");
     if (activeModel.supportsControls && !isDefaultControls) {
       form.set("controls", JSON.stringify(controls));
     }
@@ -453,7 +440,7 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
         {/* ---------------------------------------------------------------- model & tuning */}
         <fieldset className={styles.group} disabled={disabled}>
           <legend className={styles.legend}>
-            Model <span>Pick a model — MPR 2.5 is default, MPR 2.5 SFT is open for testing</span>
+            Model <span>Sonata 4.1 SFT is default; Sonata 4.1 Base is available for comparison</span>
           </legend>
           <ModelSelect value={model} onChange={setModel} disabled={disabled} />
 
@@ -556,30 +543,6 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
         {/* ---------------------------------------------------------------- options */}
         <fieldset className={styles.group} disabled={disabled}>
           <legend className={styles.legend}>Options</legend>
-          {supportsRerank && (
-            <div className={styles.switchRow}>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={rerank}
-                aria-labelledby={`${uid}-rerank`}
-                aria-describedby={`${uid}-rerank-note`}
-                className={styles.switch}
-                onClick={() => setRerank((v) => !v)}
-              >
-                <span />
-              </button>
-              <div>
-                <p id={`${uid}-rerank`} className={styles.switchLabel}>
-                  HandSim 2.0 reranking (experimental, MPR 2.0 only)
-                </p>
-                <p id={`${uid}-rerank-note`} className={`${c.small} ${c.faint}`}>
-                  Reranks MPR 2.0 candidates with a simulation of hand movement. MPR 2.5 and MPR 2.2 already model
-                  two-hand physics directly inside the decoder.
-                </p>
-              </div>
-            </div>
-          )}
           <label className={`${styles.label} ${styles.seed}`}>
             Seed <span>optional</span>
             <input

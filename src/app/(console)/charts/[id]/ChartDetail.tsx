@@ -9,7 +9,7 @@ import { LocalTime } from "@/components/console/LocalTime";
 import { DifficultyChips, formatDuration } from "@/components/console/Page";
 import type { ChartObject } from "@/components/console/types";
 import { useChartJob } from "@/components/console/useChartJob";
-import { controlLabel, MODELS } from "@/lib/config";
+import { controlLabel, modelDisplayName } from "@/lib/config";
 import styles from "../charts.module.css";
 
 const RERANK_LABEL: Record<string, string> = {
@@ -21,7 +21,7 @@ const RERANK_LABEL: Record<string, string> = {
 export function ChartDetail({ initial }: { initial: ChartObject }) {
   const { job, pollError, cancel, cancelling, actionError } = useChartJob(initial);
   const chart = job ?? initial;
-  const model = MODELS.find((m) => m.id === chart.model);
+  const modelName = modelDisplayName(chart.model);
 
   return (
     <>
@@ -62,7 +62,7 @@ export function ChartDetail({ initial }: { initial: ChartObject }) {
             <div>
               <dt>Model</dt>
               <dd>
-                {model?.name ?? chart.model} <code className={`${c.mono} ${c.faint}`}>{chart.model}</code>
+                {modelName} <code className={`${c.mono} ${c.faint}`}>{chart.model}</code>
               </dd>
             </div>
             <div>

@@ -19,6 +19,7 @@ export const LEDGER_KIND: Record<string, string> = {
   charge: "Charge",
   refund: "Refund",
   adjust: "Adjustment",
+  rlhf_reward: "RLHF Reward",
 };
 
 export const RERANK_LABEL: Record<string, string> = {

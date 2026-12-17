@@ -74,7 +74,7 @@ export async function overview(): Promise<Overview> {
       .from(job),
     db()
       .select({
-        granted: int(sql`sum(${ledger.amountCents}) filter (where ${ledger.kind} in ('grant', 'adjust'))`),
+        granted: int(sql`sum(${ledger.amountCents}) filter (where ${ledger.kind} in ('grant', 'adjust', 'rlhf_reward'))`),
         charged: int(sql`-sum(${ledger.amountCents}) filter (where ${ledger.kind} = 'charge')`),
         refunded: int(sql`sum(${ledger.amountCents}) filter (where ${ledger.kind} = 'refund')`),
       })

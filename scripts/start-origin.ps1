@@ -5,6 +5,7 @@
 # to stop; jobs submitted while they are down fail and are refunded automatically.
 #
 # Usage (PowerShell):  & "C:\Users\owenl\C\Projects\PrisXPlatform\scripts\start-origin.ps1"
+param([string]$RlhfSongsDir = "C:\Users\owenl\C\Projects\Maiperatorinator\full-local")
 
 $ErrorActionPreference = "Stop"
 $platform = Split-Path -Parent $PSScriptRoot
@@ -29,6 +30,7 @@ $serve = @"
 `$env:TMP = '$tmp'
 `$env:TEMP = '$tmp'
 `$env:MPR_ORIGIN_SECRET = '$secret'
+`$env:MPR_RLHF_SONGS_DIR = '$RlhfSongsDir'
 Set-Location '$sonata'
 `$host.UI.RawUI.WindowTitle = 'mpr serve (PrisX origin)'
 & '$python' -X utf8 -m maiperatorinator.cli mpr serve --port 18777

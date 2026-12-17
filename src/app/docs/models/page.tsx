@@ -13,9 +13,8 @@ import {
   DIFFICULTIES,
   MIN_BILLED_SECONDS,
   MODELS,
-  MPR22_CONTROLS,
-  MPR25_CONTROLS,
   PRICE_CENTS_PER_AUDIO_MINUTE,
+  SONATA41_CONTROLS,
 } from "@/lib/config";
 import { formatUsd } from "@/lib/pricing";
 
@@ -59,17 +58,18 @@ export default function ModelsPage() {
         { id: "object", label: "The model object" },
         { id: "controls", label: "Tuning controls" },
         { id: "difficulties", label: "Difficulties and levels" },
-        { id: "rerank", label: "Reranking" },
+        { id: "physics", label: "Built-in physics" },
       ]}
     >
       <h1>
         <span className="hl-lead">Models.</span>{" "}
-        <span className="hl-rest">What is available and how it is configured.</span>
+        <span className="hl-rest">Aria 4.1 + Sonata 4.1 SFT and Base.</span>
       </h1>
       <p>
-        The API defaults to <code>mpr-2.5</code> — Aria 4.1 (200 Hz Transients + Mel-Band-RoFormer) paired with
-        clean-slate ChoreoBase v2 Flagship (60M, 2-Bar Slide-First, explicit two-hand tokens and 17-sensor 6-frame
-        arcade physics). <code>mpr-2.2</code> and <code>mpr-2.0</code> remain selectable for side-by-side comparison.
+        The API defaults to <code>sonata-4.1-sft</code> — Aria 4.1 paired with Sonata 4.1 SFT (124M, 4-bar Slide-First,
+        explicit L/R &amp; SWEEP hand tokens, 33-sensor ArcadeStateV4, and HandSim 3.0). <code>sonata-4.1</code> (Base)
+        is also selectable for broader stylistic variance or side-by-side comparison. Earlier MPR 2.x models have been
+        retired from new requests.
       </p>
 
       <h2 id="list">List models</h2>
@@ -105,27 +105,27 @@ console.log(data[0].id);`,
       <ParamTable
         caption="Model object fields"
         rows={[
-          { name: "id", type: "string", desc: <>The value to send as <code>model</code>: <code>mpr-2.5</code> (default), <code>mpr-2.2</code> or <code>mpr-2.0</code>.</> },
+          { name: "id", type: "string", desc: <>The value to send as <code>model</code>: <code>sonata-4.1-sft</code> (default) or <code>sonata-4.1</code>.</> },
           { name: "object", type: "string", desc: <>Always <code>&quot;model&quot;</code>.</> },
           { name: "name", type: "string", desc: "Display name." },
           { name: "default", type: "boolean", desc: "True for the model used when a request omits `model`." },
-          { name: "description", type: "string", desc: "A one-sentence description of how the model works." },
+          { name: "description", type: "string", desc: "A short description of how the model works." },
           {
             name: "components",
             type: "object",
             desc: (
               <>
-                Versions of the parts: <code>aria</code> (when notes happen), <code>sonata</code> (what and where each
-                note is) and <code>handsim</code> (optional reranking).
+                Versions of the pipeline parts: <code>aria</code> (acoustic encoder), <code>sonata</code> (4-bar chart
+                decoder) and <code>physics</code> (HandSim 3.0 &amp; 33-sensor audit).
               </>
             ),
           },
-          { name: "rerank_options", type: "string[]", desc: <>Values accepted for <code>rerank</code>.</> },
-          { name: "default_rerank", type: "string", desc: <>The <code>rerank</code> value used when you send none.</> },
+          { name: "rerank_options", type: "string[]", desc: <>Always <code>[&quot;none&quot;]</code> (two-hand physics are built directly into Sonata 4.1).</> },
+          { name: "default_rerank", type: "string", desc: <>Always <code>&quot;none&quot;</code>.</> },
           {
             name: "controls",
             type: "object | null",
-            desc: <>Allowed tuning control keys with default, min, max and step (available on <code>mpr-2.5</code> and <code>mpr-2.2</code>).</>,
+            desc: <>Allowed sampling control keys with default, min, max and step.</>,
           },
           { name: "difficulties", type: "string[]", desc: <>Difficulty names accepted in <code>charts[].difficulty</code>.</> },
           {
@@ -143,28 +143,13 @@ console.log(data[0].id);`,
 
       <h2 id="controls">Tuning controls</h2>
       <p>
-        With <code>mpr-2.5</code>, pass an optional JSON object in <code>controls</code> to adjust onset density,
-        rhythm variety, pattern creativity, or real-cabinet slide anti-graze, active-skip and 6-frame pre-slide guards.
-        Any omitted key uses its recommended default:
+        Both <code>sonata-4.1-sft</code> and <code>sonata-4.1</code> accept an optional JSON object in{" "}
+        <code>controls</code> to steer sampling diversity and slide geometry expressiveness. Any omitted key uses its
+        recommended default:
       </p>
       <ParamTable
-        caption="MPR 2.5 tuning controls"
-        rows={MPR25_CONTROLS.map((ctrl) => ({
-          name: ctrl.key,
-          type: `${ctrl.min}..${ctrl.max}`,
-          desc: (
-            <>
-              <strong>{ctrl.label}</strong> (default <code>{ctrl.default}</code>) — {ctrl.description}
-            </>
-          ),
-        }))}
-      />
-      <p>
-        When using <code>mpr-2.2</code>, its six Sonata Next v2 knobs remain supported:
-      </p>
-      <ParamTable
-        caption="MPR 2.2 tuning controls"
-        rows={MPR22_CONTROLS.map((ctrl) => ({
+        caption="Sonata 4.1 tuning controls"
+        rows={SONATA41_CONTROLS.map((ctrl) => ({
           name: ctrl.key,
           type: `${ctrl.min}..${ctrl.max}`,
           desc: (
@@ -192,24 +177,18 @@ console.log(data[0].id);`,
         }))}
       />
       <p>
-        You can request up to five charts in one call, one per difficulty, with no repeats. All of them are returned in
-        one <code>maidata.txt</code>.
+        You can request up to five charts in one call, one per difficulty, with no repeats. When both{" "}
+        <code>MASTER</code> and <code>Re:MASTER</code> are requested together, Sonata 4.1 enforces joint escalation so
+        Re:MASTER meaningfully steps up density and pattern complexity.
       </p>
 
-      <h2 id="rerank">Reranking</h2>
+      <h2 id="physics">Built-in physics</h2>
       <p>
-        <code>rerank</code> chooses whether candidate charts are reranked after generation.
+        Sonata 4.1 tracks real-cabinet two-hand kinematics and 33-sensor slide geometry directly inside the autoregressive
+        decoder (<code>ArcadeStateV4</code> + HandSim 3.0 + Strict Slide Auditor), achieving 0/16 physically infeasible
+        charts and 0/16 multi-hand overloads on Eval v2.1. External reranking is no longer needed; leave{" "}
+        <code>rerank</code> omitted or set to <code>none</code>.
       </p>
-      <ul>
-        <li>
-          <code>none</code> (default): the model output is used as is. For <code>mpr-2.5</code> and <code>mpr-2.2</code>,
-          two-hand kinematics are built directly into the decoder, so <code>none</code> is the only option.
-        </li>
-        <li>
-          <code>handsim2</code> (<code>mpr-2.0</code> only): applies experimental HandSim 2.0 candidate reranking on the
-          legacy <code>mpr-2.0</code> model.
-        </li>
-      </ul>
     </DocPage>
   );
 }

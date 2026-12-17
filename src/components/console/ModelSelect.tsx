@@ -7,7 +7,6 @@ import styles from "./ModelSelect.module.css";
 
 function tagKind(id: ModelId): "primary" | "preview" | "neutral" {
   if (id === DEFAULT_MODEL) return "primary";
-  if (id === "mpr-2.5-sft") return "preview";
   return "neutral";
 }
 

@@ -10,6 +10,64 @@ const TOTAL_MS = Number(process.env.MOCK_SECONDS || 20) * 1000;
 const FAIL = process.env.MOCK_FAIL === "1";
 const SLOT = { BASIC: 2, ADVANCED: 3, EXPERT: 4, MASTER: 5, "Re:MASTER": 6 };
 
+// Tiny 8-second 440Hz/554Hz gentle pulse WAV for local RLHF player testing without GPU.
+function makeMockWav(seconds = 8, sampleRate = 22050) {
+  const numSamples = seconds * sampleRate;
+  const dataBytes = numSamples * 2;
+  const buf = Buffer.alloc(44 + dataBytes);
+  buf.write("RIFF", 0);
+  buf.writeUInt32LE(36 + dataBytes, 4);
+  buf.write("WAVE", 8);
+  buf.write("fmt ", 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write("data", 36);
+  buf.writeUInt32LE(dataBytes, 40);
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sampleRate;
+    const beatEnv = Math.exp(-((t % 0.375) * 9));
+    const s = Math.sin(2 * Math.PI * 440 * t) * beatEnv * 0.25;
+    buf.writeInt16LE(Math.round(s * 32767), 44 + i * 2);
+  }
+  return buf;
+}
+const MOCK_WAV_AUDIO = makeMockWav(8);
+const MOCK_HEADER = "&title=Mock Chorus Clip\n&artist=PrisX Dev\n&wholebpm=160.00\n&first=1.000000\n&smsg=Mock RLHF Clip\n&lv_5=14\n&des_5=Mock";
+const MOCK_SNIP_A = "(160){8}\n1,2,3,4,5,6,7,8,\n1-5[4:1],,8-4[4:1],,2/7,,3/6,,\n1,8,2,7,3,6,4,5,\n1b/8b,,,,\nE";
+const MOCK_SNIP_B = "(160){8}\n8,7,6,5,4,3,2,1,\n8^3[4:1],,1^6[4:1],,2,7,3,6,\n4/5,,3/6,,2/7,,1/8,,\n1-4[4:1]/8-5[4:1],,,,\nE";
+const MOCK_RLHF_CLIPS = [
+  {
+    clip_id: "mock_clip_001",
+    song_title: "Mock Chorus Clip",
+    song_artist: "PrisX Dev",
+    song_hash: "mockhash001",
+    difficulty: "MASTER",
+    level: 14.0,
+    slot: 5,
+    bpm: 160,
+    first_sec: 1.0,
+    duration_sec: 8.0,
+    bar_start: 16,
+    bar_end: 20,
+    model_a: "sonata-4.1-sft",
+    model_b: "sonata-4.1",
+    maidata_a: `${MOCK_HEADER}\n&inote_5=${MOCK_SNIP_A}\n`,
+    maidata_b: `${MOCK_HEADER}\n&inote_5=${MOCK_SNIP_B}\n`,
+    snippet_a: MOCK_SNIP_A,
+    snippet_b: MOCK_SNIP_B,
+    header_template: MOCK_HEADER,
+    meta_a: { notes: 24, hs3_awk: 0.25, hs3_inf: 0 },
+    meta_b: { notes: 22, hs3_awk: 0.34, hs3_inf: 0 },
+    is_calibration: false,
+    calibration_expected: null,
+  },
+];
+
 // ---------------------------------------------------------------- multipart
 
 function parseMultipart(buf, contentType) {
@@ -144,7 +202,7 @@ function startNext() {
   current = job;
   job.status = "running";
   job.stage = "Timing";
-  const stages = ["Timing", "Aria 4.1: onsets", ...job.options.charts.map((c) => `ChoreoBase v2: ${c.difficulty}`)];
+  const stages = ["Timing", "Aria 4.1: onsets", ...job.options.charts.map((c) => `Sonata 4.1 SFT: ${c.difficulty}`)];
   const step = TOTAL_MS / (stages.length + 1);
   stages.forEach((stage, i) => {
     timers.push(setTimeout(() => job.status === "running" && (job.stage = stage), step * i));
@@ -222,9 +280,61 @@ const server = createServer(async (req, res) => {
         ok: true,
         busy: current !== null,
         queued: queue.length,
-        models: ["mpr-2.5", "mpr-2.5-sft", "mpr-2.2", "mpr-2.0"],
-        default_model: "mpr-2.5",
+        models: ["sonata-4.1-sft", "sonata-4.1"],
+        default_model: "sonata-4.1-sft",
       });
+    }
+
+    if (req.method === "GET" && path === "/rlhf/status") {
+      return send(res, 200, {
+        pool_dir: "mock/rlhf-pool",
+        songs_dir: "mock/songs",
+        songs_configured: true,
+        songs_count: 2,
+        clip_count: MOCK_RLHF_CLIPS.length,
+        refilling: false,
+      });
+    }
+
+    if (req.method === "GET" && path === "/rlhf/pool") {
+      return send(res, 200, {
+        status: {
+          pool_dir: "mock/rlhf-pool",
+          songs_dir: "mock/songs",
+          songs_configured: true,
+          songs_count: 2,
+          clip_count: MOCK_RLHF_CLIPS.length,
+          refilling: false,
+        },
+        clips: MOCK_RLHF_CLIPS,
+      });
+    }
+
+    const clipAudioMatch = /^\/rlhf\/clips\/([^/]+)\/audio$/.exec(path);
+    if (req.method === "GET" && clipAudioMatch) {
+      return send(res, 200, MOCK_WAV_AUDIO, "audio/wav");
+    }
+
+    if (req.method === "POST" && path === "/rlhf/validate-edit") {
+      const body = JSON.parse((await readBody(req)).toString("utf8"));
+      const txt = String(body.maidata || "");
+      const notes = (txt.match(/[1-8]/g) || []).length;
+      return send(res, 200, {
+        ok: notes >= 4,
+        error: notes >= 4 ? null : "Chart must contain at least 4 notes.",
+        note_count: notes,
+        onset_count: Math.max(1, Math.floor(notes * 0.75)),
+        slide_count: (txt.match(/[-<>^pqvszw]/g) || []).length,
+        infeasible: 0,
+        overload: 0,
+        awkward_mean: 0.28,
+        strict_defects: 0,
+        warnings: [],
+      });
+    }
+
+    if (req.method === "POST" && path === "/rlhf/pool/refill") {
+      return send(res, 202, { started: true, refilling: false, count: MOCK_RLHF_CLIPS.length, bars: 4 });
     }
 
     if (req.method === "POST" && path === "/jobs") {

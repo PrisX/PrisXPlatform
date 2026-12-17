@@ -2070,6 +2070,9 @@ if (IS_EMBED_MODE) {
         resize();
         draw();
         updateTimeControlUI(true);
+        if (payload.autoplay) {
+            play();
+        }
 
         const difficulties = Array.from(difficultySelect.options).map((opt) => ({
             slot: Number(opt.value),
@@ -2080,6 +2083,45 @@ if (IS_EMBED_MODE) {
             window.location.origin,
         );
     };
+
+    const updateEmbeddedMaidata = (payload) => {
+        if (!payload || typeof payload.maidata !== 'string') return;
+        pause();
+        restart();
+        rawdata = null;
+        datas = null;
+        playScoreRes = buildPlayScoreRes();
+        playCombo = 0;
+        playScore = 0;
+        if (renderer) {
+            renderer.clearJudgeEffects();
+            renderer.judgeOffsetStats = null;
+            renderer.judgeGradeQuantity = null;
+        }
+        selectedDifficulty = Number(payload.preferredDifficulty) || selectedDifficulty || 5;
+        maidataProcess(payload.maidata);
+        resize();
+        draw();
+        updateTimeControlUI(true);
+        if (payload.autoplay) {
+            play();
+        }
+        window.parent?.postMessage(
+            { type: 'mpr-maidata-updated', difficulty: selectedDifficulty },
+            window.location.origin,
+        );
+    };
+
+    const playbackTimer = window.setInterval(() => {
+        window.parent?.postMessage(
+            {
+                type: 'mpr-playback',
+                playing: Boolean(playing),
+                currentTime: Number(realTime) || 0,
+            },
+            window.location.origin,
+        );
+    }, 350);
 
     window.addEventListener('message', (event) => {
         if (event.origin !== window.location.origin) return;
@@ -2093,12 +2135,27 @@ if (IS_EMBED_MODE) {
                     window.location.origin,
                 );
             });
+        } else if (msg.type === 'mpr-update-maidata') {
+            try {
+                updateEmbeddedMaidata(msg);
+            } catch (err) {
+                window.parent?.postMessage(
+                    { type: 'mpr-chart-error', message: err?.message || 'Could not parse maidata.' },
+                    window.location.origin,
+                );
+            }
+        } else if (msg.type === 'mpr-play') {
+            play();
+        } else if (msg.type === 'mpr-restart') {
+            restart();
+            if (msg.autoplay) play();
         } else if (msg.type === 'mpr-pause') {
             pause();
         }
     });
 
     window.addEventListener('beforeunload', () => {
+        window.clearInterval(playbackTimer);
         if (embedAudioObjectUrl) {
             URL.revokeObjectURL(embedAudioObjectUrl);
             embedAudioObjectUrl = null;

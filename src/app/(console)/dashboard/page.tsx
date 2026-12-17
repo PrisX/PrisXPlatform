@@ -9,13 +9,30 @@ import { ChartsTable } from "@/components/console/ChartsTable";
 import { CodeBlock } from "@/components/console/CodeBlock";
 import c from "@/components/console/console.module.css";
 import { Greeting } from "@/components/console/Greeting";
-import { ArrowRight, ArrowUpRight, CodeIcon, GaugeIcon, LockIcon, PlaygroundIcon } from "@/components/console/Icons";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CodeIcon,
+  GaugeIcon,
+  ModelsIcon,
+  NewsIcon,
+  PlaygroundIcon,
+  RlhfIcon,
+} from "@/components/console/Icons";
 import { EmptyState, PageHead, Section } from "@/components/console/Page";
 import { Ring, StatCard } from "@/components/console/Stats";
-import { MAX_AUDIO_SECONDS, MODELS, PRICE_CENTS_PER_AUDIO_MINUTE } from "@/lib/config";
+import {
+  MAX_AUDIO_SECONDS,
+  MODELS,
+  PRICE_CENTS_PER_AUDIO_MINUTE,
+  RLHF_EDIT_REWARD_CENTS,
+  RLHF_REWRITE_REWARD_CENTS,
+  RLHF_VOTE_REWARD_CENTS,
+} from "@/lib/config";
 import { listApiKeys } from "@/lib/apikeys";
 import { listJobs, serializeJob } from "@/lib/jobs";
 import { formatUsd } from "@/lib/pricing";
+import { NEWS_ENTRIES } from "@/lib/releases";
 import { apiBase, currentUser } from "../current-user";
 import { overviewStats, recentJobStamps } from "../queries";
 import styles from "./dashboard.module.css";
@@ -57,8 +74,22 @@ const RESOURCES: {
   external?: boolean;
 }[] = [
   {
+    title: "RLHF Arena",
+    body: `Compare short 4-bar clips or improve them in simai. Earn $${formatUsd(RLHF_VOTE_REWARD_CENTS)}–$${formatUsd(RLHF_REWRITE_REWARD_CENTS)} per task with no cap.`,
+    href: "/rlhf",
+    action: "Open RLHF Arena",
+    Icon: RlhfIcon,
+  },
+  {
+    title: "Model Card",
+    body: "Architecture, 16-song DX Eval v2.1 benchmarks, Base vs SFT guidance, and known limitations.",
+    href: "/models",
+    action: "Read Model Card",
+    Icon: ModelsIcon,
+  },
+  {
     title: "Playground",
-    body: "Upload a song, pick difficulties and levels, and download the chart. No key needed.",
+    body: "Upload a song, pick difficulties and levels, and preview the finished chart in your browser.",
     href: "/playground",
     action: "Open Playground",
     Icon: PlaygroundIcon,
@@ -72,12 +103,11 @@ const RESOURCES: {
     external: true,
   },
   {
-    title: "Authentication",
-    body: "Send your key in the x-api-key header. How keys work and how to keep them safe.",
-    href: "/docs/authentication",
-    action: "Read the guide",
-    Icon: LockIcon,
-    external: true,
+    title: "News & changelog",
+    body: "Release notes for Sonata 4.1 SFT, physics fixes, and platform updates.",
+    href: "/news",
+    action: "View news",
+    Icon: NewsIcon,
   },
   {
     title: "Credits and limits",
@@ -111,38 +141,40 @@ export default async function DashboardPage() {
   const model = MODELS[0];
   const left = Math.round((Math.min(user.balanceCents, credits.grantedCents) / Math.max(credits.grantedCents, 1)) * 100);
 
+  const latestNews = NEWS_ENTRIES[0];
   const MODEL_CARDS: ModelCard[] = [
     {
-      key: "mpr",
-      name: model.name,
+      key: "sft",
+      name: "Sonata 4.1 SFT",
       chip: "Default",
-      tags: ["Audio → chart", "maimai DX", "In-browser preview"],
-      note: "New clean-slate ChoreoBase v2 pairing on the platform. Songs up to " + MAX_AUDIO_SECONDS / 60 + " minutes.",
+      tags: ["124M", "0/16 infeasible", "HandSim 3.0"],
+      note: "Curated Stage-2 SFT with 53% fewer slide defects and smoother two-hand ergonomics. Songs up to " + MAX_AUDIO_SECONDS / 60 + " min.",
       motif: "choreo",
       tone: "coral",
     },
     {
-      key: "aria",
-      name: "Aria 4.1",
-      tags: ["Timing", "200 Hz Transients"],
-      note: "Listens with Mel-Band-RoFormer clean vocals and 200 Hz transient features to predict sharp onset priors.",
-      motif: "wave",
-      tone: "lilac",
-    },
-    {
-      key: "choreobase",
-      name: "ChoreoBase v2",
-      tags: ["Slide-First", "17-sensor arcade"],
-      note: "60M decoder with 2-Bar Slide-First ordering, explicit L/R & SWEEP hand tokens, and 6-frame real-cabinet physics.",
+      key: "base",
+      name: "Sonata 4.1",
+      chip: "Base",
+      tags: ["Selectable", "Pre-SFT Base"],
+      note: "Pretrained 124M 4-bar Slide-First base model for broader stylistic variety and A/B comparisons.",
       motif: "slide",
       tone: "sky",
     },
     {
-      key: "previous",
-      name: "MPR 2.2 & 2.0",
-      chip: "Previous",
-      tags: ["Selectable", "Side-by-side"],
-      note: "Earlier releases remain selectable in Playground and API for comparison.",
+      key: "aria",
+      name: "Aria 4.1",
+      tags: ["Acoustics", "200 Hz Transients"],
+      note: "Mel-Band-RoFormer clean vocals, CQT-HPSS, MuQ-L8 and 200 Hz transients delivering 0.715 Onset F1.",
+      motif: "wave",
+      tone: "lilac",
+    },
+    {
+      key: "rlhf",
+      name: "RLHF Arena",
+      chip: `+$${formatUsd(RLHF_VOTE_REWARD_CENTS)}–$${formatUsd(RLHF_REWRITE_REWARD_CENTS)}`,
+      tags: ["No daily cap", "Live simai edit"],
+      note: `Rate short 4-bar clips (+$${formatUsd(RLHF_VOTE_REWARD_CENTS)}) or fix phrasing in simai (+$${formatUsd(RLHF_EDIT_REWARD_CENTS)}–$${formatUsd(RLHF_REWRITE_REWARD_CENTS)}) to steer Sonata 4.2.`,
       motif: "hands",
       tone: "moss",
     },
@@ -185,8 +217,8 @@ export default async function DashboardPage() {
         rest="Here's your studio at a glance."
         actions={
           <>
-            <Link href="/keys" className={`${ui.pill} ${ui.pillDark}`}>
-              Create API key
+            <Link href="/rlhf" className={`${ui.pill} ${ui.pillDark}`}>
+              RLHF Arena
             </Link>
             <Link href="/playground" className={`${ui.pill} ${ui.pillLight}`}>
               Open Playground
@@ -195,6 +227,23 @@ export default async function DashboardPage() {
           </>
         }
       />
+
+      {latestNews && (
+        <aside className={styles.newsBar} aria-label="Latest release">
+          <div className={styles.newsBarText}>
+            <span className={styles.newsDate}>{latestNews.date}</span>
+            <strong className={styles.newsTitle}>{latestNews.title}</strong>
+          </div>
+          <div className={styles.newsBarActions}>
+            <Link href="/news" className={c.sectionLink}>
+              All news <ArrowRight size={14} />
+            </Link>
+            <Link href="/models" className={c.sectionLink}>
+              Model Card <ArrowRight size={14} />
+            </Link>
+          </div>
+        </aside>
+      )}
 
       <div className={styles.stats}>
         <StatCard
@@ -317,13 +366,12 @@ export default async function DashboardPage() {
 
       <Section
         id="model"
-        title="Model"
-        rest="One pipeline, three parts."
+        title="Models"
+        rest="Aria 4.1 + Sonata 4.1, audited by HandSim 3.0."
         aside={
-          <a href="/docs/models" className={c.sectionLink} target="_blank" rel="noopener">
-            Model docs <ArrowUpRight size={14} />
-            <span className="visually-hidden"> (opens in a new tab)</span>
-          </a>
+          <Link href="/models" className={c.sectionLink}>
+            Full Model Card <ArrowRight size={14} />
+          </Link>
         }
       >
         <ul className={styles.models}>
