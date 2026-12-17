@@ -493,8 +493,29 @@ export async function submitRlhfFeedback(input: SubmitRlhfInput): Promise<Submit
     throw new ApiError("conflict_error", "You have already submitted feedback for this clip.");
   }
 
+function formatRevealLabel(rawModel: string, rawMeta: unknown): string {
+  if (rawModel === "calibration-degraded") return "Calibration check (degraded)";
+  const baseName = modelDisplayName(rawModel);
+  if (rawMeta && typeof rawMeta === "object") {
+    const m = rawMeta as Record<string, unknown>;
+    const prof = typeof m.profile_label === "string" && m.profile_label.trim() ? m.profile_label.trim() : null;
+    const notes = typeof m.notes === "number" ? m.notes : null;
+    const slides = typeof m.slides === "number" ? m.slides : null;
+    const stats =
+      notes !== null
+        ? slides !== null
+          ? ` (${notes} notes · ${slides} slides)`
+          : ` (${notes} notes)`
+        : "";
+    if (prof) return `${baseName} · ${prof}${stats}`;
+  }
+  return baseName;
+}
+
   const leftRawModel = swapped ? clip.modelB : clip.modelA;
   const rightRawModel = swapped ? clip.modelA : clip.modelB;
+  const leftMeta = swapped ? clip.metaB : clip.metaA;
+  const rightMeta = swapped ? clip.metaA : clip.metaB;
 
   return {
     submissionId: rows[0].id,
@@ -502,8 +523,8 @@ export async function submitRlhfFeedback(input: SubmitRlhfInput): Promise<Submit
     rewardTier,
     newBalanceCents: Number(rows[0].balance_cents),
     reveal: {
-      leftModel: leftRawModel === "calibration-degraded" ? "Calibration baseline" : modelDisplayName(leftRawModel),
-      rightModel: rightRawModel === "calibration-degraded" ? "Calibration baseline" : modelDisplayName(rightRawModel),
+      leftModel: formatRevealLabel(leftRawModel, leftMeta),
+      rightModel: formatRevealLabel(rightRawModel, rightMeta),
       isCalibration: clip.isCalibration,
       calibrationPassed,
     },
@@ -572,8 +593,8 @@ export async function getAdminRlhfSummary() {
     both_bad: number;
   }>(sql`
     select
-      c.model_a,
-      c.model_b,
+      coalesce(c.meta_a->>'profile_label', c.model_a) as model_a,
+      coalesce(c.meta_b->>'profile_label', c.model_b) as model_b,
       count(*) filter (where s.choice = 'a')::int as a_wins,
       count(*) filter (where s.choice = 'b')::int as b_wins,
       count(*) filter (where s.choice = 'tie')::int as ties,
@@ -581,7 +602,7 @@ export async function getAdminRlhfSummary() {
     from rlhf_submission s
     join rlhf_clip c on c.id = s.clip_id
     where c.is_calibration = false
-    group by c.model_a, c.model_b
+    group by 1, 2
     order by (count(*)) desc
   `);
 
@@ -730,6 +751,8 @@ export async function exportRlhfDatasetJsonl(): Promise<string> {
       c.bar_end,
       c.model_a,
       c.model_b,
+      c.meta_a,
+      c.meta_b,
       c.snippet_a,
       c.snippet_b,
       c.is_calibration,

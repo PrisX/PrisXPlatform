@@ -25,7 +25,7 @@ export default async function RlhfPage() {
       <PageHead
         lead="RLHF Arena."
         rest="Compare short 4-bar clips, fix phrasing in simai, earn credits."
-        lede={`Watch two blind candidates side by side and vote (+$${formatUsd(RLHF_VOTE_REWARD_CENTS)}), edit either version (+$${formatUsd(RLHF_EDIT_REWARD_CENTS)}), or write your own take (+$${formatUsd(RLHF_REWRITE_REWARD_CENTS)}) — with no daily cap.`}
+        lede={`Watch two blind Sonata 4.1 SFT takes on the exact same 4-bar phrase and vote (+$${formatUsd(RLHF_VOTE_REWARD_CENTS)}), edit either version (+$${formatUsd(RLHF_EDIT_REWARD_CENTS)}), or write your own take (+$${formatUsd(RLHF_REWRITE_REWARD_CENTS)}) — with no daily cap.`}
         actions={
           <Link href="/models" className={`${ui.pill} ${ui.pillDark}`}>
             Sonata 4.1 Model Card

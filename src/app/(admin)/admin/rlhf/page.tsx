@@ -67,13 +67,13 @@ export default async function AdminRlhfPage() {
         <AdminRlhfControls originStatus={originStatus} />
       </Section>
 
-      <Section id="matchups" title="Model win rates" rest="Non-calibration blind comparisons.">
+      <Section id="matchups" title="Profile win rates" rest="On-policy Sonata 4.1 SFT blind comparisons.">
         <div className={c.tableWrap}>
           <table className={c.table}>
             <thead>
               <tr>
-                <th scope="col">Model A</th>
-                <th scope="col">Model B</th>
+                <th scope="col">Take A</th>
+                <th scope="col">Take B</th>
                 <th scope="col" className={c.right}>
                   A wins
                 </th>
