@@ -36,10 +36,11 @@ export async function POST(request: Request) {
     else if (body.editMode === "edit_left") mode = swapped ? "edit_b" : "edit_a";
     else if (body.editMode === "edit_right") mode = swapped ? "edit_a" : "edit_b";
 
-    const basic = validateSimaiSnippetBasic(body.snippet, mode, clip.snippetA, clip.snippetB);
+    const basic = validateSimaiSnippetBasic(body.snippet, mode, clip.snippetA, clip.snippetB, { requireDiff: false });
     if (!basic.ok) {
       return json({ ok: false, error: basic.error, note_count: basic.noteCount, audit: null });
     }
+    const diffCheck = validateSimaiSnippetBasic(body.snippet, mode, clip.snippetA, clip.snippetB, { requireDiff: true });
 
     const maidata = assembleClipMaidata(clip.headerTemplate, clip.slot, body.snippet);
     const audit = await originRlhfValidateEdit(maidata, clip.slot);
@@ -47,11 +48,16 @@ export async function POST(request: Request) {
       return json({ ok: false, error: audit.error, note_count: basic.noteCount, audit });
     }
 
+    const warnings = [...(audit?.warnings ?? [])];
+    if (!diffCheck.ok && diffCheck.error) {
+      warnings.push(diffCheck.error);
+    }
+
     return json({
       ok: true,
       error: null,
       note_count: audit?.note_count ?? basic.noteCount,
-      audit,
+      audit: audit ? { ...audit, warnings } : warnings.length > 0 ? { ok: true, error: null, warnings } : null,
     });
   });
 }

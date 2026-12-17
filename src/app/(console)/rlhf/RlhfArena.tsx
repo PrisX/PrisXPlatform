@@ -347,12 +347,42 @@ export function RlhfArena({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           token: assignment.token,
-          snippet: editedSnippet,
+          snippet: editedSnippetRef.current || editedSnippet,
           editMode,
         }),
       });
-      const body = (await res.json()) as AuditResult;
-      setAuditResult(body);
+      const raw = await res.json().catch(() => null);
+      if (!res.ok || !raw || typeof raw !== "object") {
+        setAuditResult({
+          ok: false,
+          error: errorMessage(raw, `HandSim audit failed (HTTP ${res.status}).`),
+        });
+        return;
+      }
+      const data = raw as Partial<AuditResult>;
+      const ok = Boolean(data.ok);
+      const errText =
+        typeof data.error === "string"
+          ? data.error
+          : ok
+            ? null
+            : errorMessage(raw, "Validation failed.");
+      const safeAudit =
+        data.audit && typeof data.audit === "object"
+          ? {
+              ...data.audit,
+              error: typeof data.audit.error === "string" ? data.audit.error : null,
+              warnings: Array.isArray(data.audit.warnings)
+                ? data.audit.warnings.map((w) => (typeof w === "string" ? w : String(w)))
+                : [],
+            }
+          : null;
+      setAuditResult({
+        ok,
+        error: errText,
+        note_count: typeof data.note_count === "number" ? data.note_count : undefined,
+        audit: safeAudit,
+      });
     } catch {
       setAuditResult({ ok: false, error: "Could not reach validation endpoint." });
     } finally {
@@ -373,7 +403,7 @@ export function RlhfArena({
           choice,
           reasons,
           editMode,
-          editedSnippet: editMode === "none" ? null : editedSnippet,
+          editedSnippet: editMode === "none" ? null : editedSnippetRef.current || editedSnippet,
           comment: comment.trim() || null,
           listenLeftSec: Math.round(listenLeft * 10) / 10,
           listenRightSec: Math.round(listenRight * 10) / 10,
@@ -480,8 +510,13 @@ export function RlhfArena({
     resetClipUiState();
     try {
       const res = await fetch("/api/console/rlhf/next");
-      const data = (await res.json()) as { assignment: BlindClipAssignment | null; stats: UserRlhfStats };
-      setStats(data.stats);
+      const raw = await res.json().catch(() => null);
+      if (!res.ok || !raw || typeof raw !== "object") {
+        setSubmitError(errorMessage(raw, `Could not fetch the next clip (HTTP ${res.status}).`));
+        return;
+      }
+      const data = raw as { assignment?: BlindClipAssignment | null; stats?: UserRlhfStats };
+      if (data.stats) setStats(data.stats);
       if (data.assignment) {
         setAssignment(data.assignment);
       } else {
@@ -578,6 +613,36 @@ export function RlhfArena({
         : rewards.voteCents;
 
   const draftNoteCount = editMode !== "none" ? estimateSimaiNoteCount(editedSnippet) : 0;
+
+  const auditPanel = auditResult ? (
+    <div className={styles.auditBox} role="status">
+      {!auditResult.ok ? (
+        <p className={c.error}>
+          {typeof auditResult.error === "string" ? auditResult.error : "HandSim audit failed."}
+        </p>
+      ) : (
+        <>
+          <strong>Valid simai snippet</strong>
+          {auditResult.audit && (
+            <div className={styles.auditMetrics}>
+              <span>Notes: {auditResult.audit.note_count ?? auditResult.note_count}</span>
+              <span>Slides: {auditResult.audit.slide_count ?? 0}</span>
+              <span>Infeasible: {auditResult.audit.infeasible ?? 0}</span>
+              <span>Overload: {auditResult.audit.overload ?? 0}</span>
+              <span>Awk: {auditResult.audit.awkward_mean ?? "—"}</span>
+            </div>
+          )}
+          {auditResult.audit?.warnings && auditResult.audit.warnings.length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {auditResult.audit.warnings.map((w, idx) => (
+                <li key={`${idx}-${w}`}>{w}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  ) : null;
 
   return (
     <>
@@ -974,33 +1039,7 @@ export function RlhfArena({
                       </>
                     )}
 
-                    {auditResult && (
-                      <div className={styles.auditBox} role="status">
-                        {!auditResult.ok ? (
-                          <p className={c.error}>{auditResult.error}</p>
-                        ) : (
-                          <>
-                            <strong>Valid simai snippet</strong>
-                            {auditResult.audit && (
-                              <div className={styles.auditMetrics}>
-                                <span>Notes: {auditResult.audit.note_count ?? auditResult.note_count}</span>
-                                <span>Slides: {auditResult.audit.slide_count ?? 0}</span>
-                                <span>Infeasible: {auditResult.audit.infeasible ?? 0}</span>
-                                <span>Overload: {auditResult.audit.overload ?? 0}</span>
-                                <span>Awk: {auditResult.audit.awkward_mean ?? "—"}</span>
-                              </div>
-                            )}
-                            {auditResult.audit?.warnings && auditResult.audit.warnings.length > 0 && (
-                              <ul style={{ margin: 0, paddingLeft: 18 }}>
-                                {auditResult.audit.warnings.map((w) => (
-                                  <li key={w}>{w}</li>
-                                ))}
-                              </ul>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    )}
+                    {auditPanel}
                   </div>
                 )}
               </div>
@@ -1091,6 +1130,8 @@ export function RlhfArena({
                     </button>
                   </div>
                 </div>
+
+                {auditPanel}
 
                 <div className={styles.visualFrameWrap}>
                   {(!visualLoaded || visualError) && (

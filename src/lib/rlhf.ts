@@ -30,7 +30,7 @@ import {
  * - Single-statement Neon CTE atomic insert + clip counter bump + credit grant + ledger row.
  */
 
-const TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
+const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
 type Rows<T> = { rows: T[] };
 async function exec<T>(query: ReturnType<typeof sql>): Promise<T[]> {

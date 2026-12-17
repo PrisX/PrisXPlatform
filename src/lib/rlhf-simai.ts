@@ -142,8 +142,10 @@ export function validateSimaiSnippetBasic(
   editMode: RlhfEditMode,
   baselineA: string,
   baselineB: string,
+  opts?: { requireDiff?: boolean },
 ): BasicEditCheck {
   if (editMode === "none") return { ok: true, error: null, noteCount: 0 };
+  const requireDiff = opts?.requireDiff ?? true;
   const raw = snippet.trim();
   if (!raw) return { ok: false, error: "Chart snippet cannot be empty.", noteCount: 0 };
   if (raw.length > 24_000) return { ok: false, error: "Chart snippet is too large (max 24 KB).", noteCount: 0 };
@@ -166,6 +168,10 @@ export function validateSimaiSnippetBasic(
       error: `Please place at least ${minNotes} notes in this segment (detected ${noteCount}).`,
       noteCount,
     };
+  }
+
+  if (!requireDiff) {
+    return { ok: true, error: null, noteCount };
   }
 
   const norm = normalizeSimaiSnippet(raw);
