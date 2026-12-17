@@ -45,9 +45,98 @@ function fmtTime(sec: number): string {
   return `${m}:${rem < 10 ? "0" : ""}${rem.toFixed(1)}`;
 }
 
+function fmtTimeShort(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const rem = s - m * 60;
+  return `${m}:${rem < 10 ? "0" : ""}${rem}`;
+}
+
 function fmtDelta(v: number): string {
   if (v === 0) return "";
   return v > 0 ? `+${v}` : `${v}`;
+}
+
+/** Extract evenly-spaced lightweight thumbnails from a PV video for the IG-style filmstrip. */
+async function extractVideoThumbnails(videoUrl: string, count = 14, signal?: AbortSignal): Promise<string[]> {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.src = videoUrl;
+
+    const cleanup = () => {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    };
+
+    const fail = () => {
+      cleanup();
+      resolve([]);
+    };
+
+    if (signal?.aborted) {
+      fail();
+      return;
+    }
+    signal?.addEventListener("abort", fail, { once: true });
+
+    video.onerror = fail;
+    video.onloadedmetadata = async () => {
+      const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      if (!dur || !video.videoWidth || !video.videoHeight) {
+        fail();
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      const h = 84;
+      const w = Math.max(64, Math.min(180, Math.round((video.videoWidth / video.videoHeight) * h)));
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        fail();
+        return;
+      }
+
+      const frames: string[] = [];
+      for (let i = 0; i < count; i++) {
+        if (signal?.aborted) {
+          fail();
+          return;
+        }
+        const t = ((i + 0.5) / count) * dur;
+        const ok = await new Promise<boolean>((res) => {
+          const onSeeked = () => {
+            video.removeEventListener("error", onErr);
+            res(true);
+          };
+          const onErr = () => {
+            video.removeEventListener("seeked", onSeeked);
+            res(false);
+          };
+          video.addEventListener("seeked", onSeeked, { once: true });
+          video.addEventListener("error", onErr, { once: true });
+          try {
+            video.currentTime = Math.min(dur - 0.05, Math.max(0, t));
+          } catch {
+            res(false);
+          }
+        });
+        if (!ok) continue;
+        try {
+          ctx.drawImage(video, 0, 0, w, h);
+          frames.push(canvas.toDataURL("image/jpeg", 0.62));
+        } catch {
+          // skip tainted frame
+        }
+      }
+      cleanup();
+      resolve(frames);
+    };
+  });
 }
 
 type PresetItem = {
@@ -61,19 +150,36 @@ type PresetItem = {
 };
 
 const PRESETS: PresetItem[] = [
-  { label: "密集 Tap · 少滑星", prompt: "這段改成密集 tap，滑星少一點", density_bias: 0.7, slide_bias: -1.8, keep_slides: false },
-  { label: "無滑星純散打", prompt: "不要滑星，寫成密集交互和散打", density_bias: 0.85, slide_bias: -3.6, keep_slides: false },
-  { label: "豐富滑星", prompt: "多一點流暢的滑星配置", density_bias: 0, slide_bias: 0.9, keep_slides: false },
-  { label: "鎖定滑星重配 Tap", prompt: "保留原本的滑星，只重新編排 tap", density_bias: 0.25, slide_bias: 0, keep_slides: true },
-  { label: "拉高定數 +0.8", prompt: "這段再難一點，提高密度", density_bias: 0.55, level_delta: 0.8, keep_slides: false },
-  { label: "留白放鬆 -0.6", prompt: "稍微疏一點，不要太滿", density_bias: -0.55, level_delta: -0.6, keep_slides: false },
-  { label: "增加 DX Touch", prompt: "加入多一點 Touch 變化", touch_bias: 1.1, keep_slides: false },
+  { label: "Dense taps, fewer slides", prompt: "More dense taps, fewer slides", density_bias: 0.7, slide_bias: -1.8, keep_slides: false },
+  { label: "No slides", prompt: "No slides, dense tap streams", density_bias: 0.85, slide_bias: -3.6, keep_slides: false },
+  { label: "More slides", prompt: "More flowing slides", density_bias: 0, slide_bias: 0.9, keep_slides: false },
+  { label: "Keep slides", prompt: "Keep slides, rewrite tap pattern", density_bias: 0.25, slide_bias: 0, keep_slides: true },
+  { label: "Higher density", prompt: "Harder, denser phrasing", density_bias: 0.55, level_delta: 0.8, keep_slides: false },
+  { label: "Lighter phrasing", prompt: "Lighter and sparser notes", density_bias: -0.55, level_delta: -0.6, keep_slides: false },
 ];
+
+const TAG_LABELS: Record<string, string> = {
+  "鎖定原滑星": "Slide-lock",
+  "極少／無滑星": "No slides",
+  "減少滑星": "Fewer slides",
+  "增加滑星": "More slides",
+  "密集 Tap": "Dense taps",
+  "降低密度": "Lighter density",
+  "拉高定數": "Higher level",
+  "減少 Touch": "Fewer touches",
+  "增加 Touch": "More touches",
+  "減少連打": "Less jacking",
+  "更高變化度": "Higher variety",
+};
+
+type DragMode = "move" | "trim-left" | "trim-right" | "scrub";
 
 export function RegionStudio({ chart }: { chart: ChartObject }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const scrollShellRef = useRef<HTMLDivElement>(null);
+  const trackCanvasRef = useRef<HTMLDivElement>(null);
 
   const [slot, setSlot] = useState<number>(() => initialSlotFor(chart));
   const [zipData, setZipData] = useState<ExtractedChartZip | null>(null);
@@ -82,8 +188,9 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
   const [timeline, setTimeline] = useState<OriginChartTimeline | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Media (cover art for timeline backdrop + player, optional video for player)
+  // Media for filmstrip backdrop + player
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [videoFrames, setVideoFrames] = useState<string[]>([]);
   const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
   const [hasVideo, setHasVideo] = useState(false);
@@ -95,14 +202,26 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
   const [playheadSec, setPlayheadSec] = useState(0);
   const sentInitialRef = useRef(false);
 
-  // Timeline selection [barStart, barEnd)
+  // Trimmer selection [barStart, barEnd) & zoom
   const [barStart, setBarStart] = useState(8);
   const [barEnd, setBarEnd] = useState(12);
-  const dragAnchorRef = useRef<number | null>(null);
-  const draggedRef = useRef(false);
+  const [zoom, setZoom] = useState<1 | 2 | 3>(2);
+  const [activeDrag, setActiveDrag] = useState<DragMode | null>(null);
+
+  const dragRef = useRef<{
+    mode: DragMode;
+    startX: number;
+    origStart: number;
+    origEnd: number;
+    trackWidth: number;
+    trackLeft: number;
+    moved: boolean;
+  } | null>(null);
 
   // Rewrite controls
   const [prompt, setPrompt] = useState("");
+  const [activePresetLabel, setActivePresetLabel] = useState<string | null>(null);
+  const [showKnobs, setShowKnobs] = useState(false);
   const [densityBias, setDensityBias] = useState(0);
   const [slideBias, setSlideBias] = useState(0);
   const [touchBias, setTouchBias] = useState(0);
@@ -145,13 +264,24 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
       } else if (msg.type === "mpr-chart-loaded") {
         setChartLoaded(true);
       } else if (msg.type === "mpr-playback" && typeof msg.time === "number") {
-        setPlayheadSec(msg.time);
+        if (!dragRef.current || dragRef.current.mode !== "scrub") {
+          setPlayheadSec(msg.time);
+        }
       } else if (msg.type === "mpr-chart-error" && typeof msg.message === "string") {
         setLoadError(msg.message);
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  const scrollBracketIntoView = useCallback((startBar: number, endBar: number, total: number) => {
+    const shell = scrollShellRef.current;
+    const canvas = trackCanvasRef.current;
+    if (!shell || !canvas || total <= 0) return;
+    const midFrac = (startBar + endBar) / 2 / total;
+    const targetLeft = midFrac * canvas.scrollWidth - shell.clientWidth / 2;
+    shell.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
   }, []);
 
   const fetchTimeline = useCallback(
@@ -168,13 +298,19 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
       setTimeline(data);
       setSlot(data.slot);
       if (resetSelection && data.total_bars > 0) {
-        const start = Math.min(Math.max(0, Math.floor((data.total_bars * 0.25) / 4) * 4), Math.max(0, data.total_bars - 4));
+        const start = Math.min(
+          Math.max(0, Math.floor((data.total_bars * 0.25) / 4) * 4),
+          Math.max(0, data.total_bars - 4),
+        );
+        const end = Math.min(data.total_bars, start + 4);
         setBarStart(start);
-        setBarEnd(Math.min(data.total_bars, start + 4));
+        setBarEnd(end);
+        setZoom(data.total_bars > 64 ? 2 : 1);
+        requestAnimationFrame(() => scrollBracketIntoView(start, end, data.total_bars));
       }
       return data;
     },
-    [chart.id],
+    [chart.id, scrollBracketIntoView],
   );
 
   // Load chart zip & inspect timeline on mount
@@ -204,6 +340,12 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         }
         if (extracted.videoBuffer) {
           setHasVideo(true);
+          const vBlob = new Blob([extracted.videoBuffer], { type: extracted.videoMime || "video/mp4" });
+          const vUrl = URL.createObjectURL(vBlob);
+          extractVideoThumbnails(vUrl, 16, controller.signal).then((frames) => {
+            URL.revokeObjectURL(vUrl);
+            if (!controller.signal.aborted && frames.length) setVideoFrames(frames);
+          });
         }
         await fetchTimeline(extracted.maidata, initialSlotFor(chart), true);
       } catch (err) {
@@ -242,13 +384,17 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     );
   }, [playerReady, zipData, workingMaidata, slot]);
 
-  const selectionLeadInSec = useMemo(() => {
-    if (!timeline || !timeline.bars.length) return 0;
-    const b0 = timeline.bars[Math.min(barStart, timeline.bars.length - 1)];
-    const prev = barStart > 0 ? timeline.bars[barStart - 1] : null;
-    if (prev) return prev.start_sec;
-    return Math.max(0, b0.start_sec - 1.2);
-  }, [timeline, barStart]);
+  const leadInSecFor = useCallback(
+    (bStart: number) => {
+      if (!timeline || !timeline.bars.length) return 0;
+      const b0 = timeline.bars[Math.min(bStart, timeline.bars.length - 1)];
+      const prev = bStart > 0 ? timeline.bars[bStart - 1] : null;
+      return prev ? prev.start_sec : Math.max(0, b0.start_sec - 1.2);
+    },
+    [timeline],
+  );
+
+  const selectionLeadInSec = useMemo(() => leadInSecFor(barStart), [leadInSecFor, barStart]);
 
   const selectionTiming = useMemo(() => {
     if (!timeline || !timeline.bars.length) return { startSec: 0, endSec: 0, notes: 0, taps: 0, slides: 0 };
@@ -293,6 +439,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     (sec: number, autoplay = true) => {
       const win = iframeRef.current?.contentWindow;
       if (!win || !playerReady) return;
+      setPlayheadSec(Math.max(0, sec));
       win.postMessage({ type: "mpr-seek", timeSec: Math.max(0, sec), autoplay }, window.location.origin);
     },
     [playerReady],
@@ -311,7 +458,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     }
   }
 
-  // Cover art / PV video upload inside Studio
+  // Cover art / PV video pickers inside Studio
   async function handlePickCover(file: File | null) {
     if (!file) return;
     const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
@@ -356,6 +503,11 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     setHasVideo(true);
     const buf = await file.arrayBuffer();
     const mime = file.type || "video/mp4";
+    const vUrl = URL.createObjectURL(new Blob([buf], { type: mime }));
+    extractVideoThumbnails(vUrl, 16).then((frames) => {
+      URL.revokeObjectURL(vUrl);
+      if (frames.length) setVideoFrames(frames);
+    });
     const win = iframeRef.current?.contentWindow;
     if (win && playerReady) {
       const copy = buf.slice(0);
@@ -363,72 +515,112 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     }
   }
 
-  // Timeline drag selection handlers
+  // ---------------------------------------------------------------- IG-style Trimmer pointer physics
   const totalBars = timeline?.total_bars ?? 1;
   const maxBarNotes = useMemo(() => {
     if (!timeline?.bars.length) return 1;
     return Math.max(4, ...timeline.bars.map((b) => b.notes));
   }, [timeline]);
 
-  function onBarPointerDown(barIdx: number) {
-    dragAnchorRef.current = barIdx;
-    draggedRef.current = false;
-    setBarStart(barIdx);
-    setBarEnd(Math.min(totalBars, barIdx + 1));
-  }
+  // Generous horizontal filmstrip width when zoomed so handles are tactile even on 120+ bar songs
+  const trackMinWidthPx = useMemo(() => {
+    if (zoom === 1) return 0; // fit 100%
+    const pxPerBar = zoom === 2 ? 15 : 26;
+    return Math.max(760, totalBars * pxPerBar);
+  }, [zoom, totalBars]);
 
-  function onBarPointerEnter(barIdx: number) {
-    const anchor = dragAnchorRef.current;
-    if (anchor === null) return;
-    if (barIdx !== anchor) draggedRef.current = true;
-    let lo = Math.min(anchor, barIdx);
-    let hi = Math.max(anchor, barIdx) + 1;
-    if (hi - lo > 12) {
-      if (barIdx >= anchor) hi = lo + 12;
-      else lo = hi - 12;
-    }
-    setBarStart(Math.max(0, lo));
-    setBarEnd(Math.min(totalBars, hi));
-  }
+  function startTrimmerDrag(e: React.PointerEvent<HTMLElement>, mode: DragMode) {
+    e.stopPropagation();
+    const canvas = trackCanvasRef.current;
+    if (!canvas || !timeline) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0) return;
 
-  useEffect(() => {
-    const onPointerUp = () => {
-      const anchor = dragAnchorRef.current;
-      if (anchor === null) return;
-      dragAnchorRef.current = null;
-      if (!draggedRef.current && timeline) {
-        // Single click snaps to that 4-bar phrase and seeks the player smoothly
-        const phraseStart = Math.floor(anchor / 4) * 4;
-        const phraseEnd = Math.min(timeline.total_bars, phraseStart + 4);
-        setBarStart(phraseStart);
-        setBarEnd(phraseEnd);
-        const leadBar = phraseStart > 0 ? timeline.bars[phraseStart - 1] : timeline.bars[phraseStart];
-        if (leadBar) seekPlayer(leadBar.start_sec, false);
-      }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setActiveDrag(mode);
+    dragRef.current = {
+      mode,
+      startX: e.clientX,
+      origStart: barStart,
+      origEnd: barEnd,
+      trackWidth: rect.width,
+      trackLeft: rect.left,
+      moved: false,
     };
-    window.addEventListener("pointerup", onPointerUp);
-    return () => window.removeEventListener("pointerup", onPointerUp);
-  }, [timeline, seekPlayer]);
 
-  function adjustRange(dStart: number, dEnd: number) {
-    let nextS = Math.max(0, Math.min(totalBars - 1, barStart + dStart));
-    let nextE = Math.max(nextS + 1, Math.min(totalBars, barEnd + dEnd));
-    if (nextE - nextS > 12) {
-      if (dStart !== 0) nextE = nextS + 12;
-      else nextS = nextE - 12;
+    if (mode === "scrub") {
+      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const sec = frac * timeline.duration_sec;
+      setPlayheadSec(sec);
     }
-    setBarStart(nextS);
-    setBarEnd(nextE);
   }
 
-  function snapToPhrase() {
-    const s = Math.floor(barStart / 4) * 4;
-    const len = Math.max(4, Math.min(12, Math.ceil((barEnd - s) / 4) * 4));
-    setBarStart(s);
-    setBarEnd(Math.min(totalBars, s + len));
+  function onTrimmerPointerMove(e: React.PointerEvent<HTMLElement>) {
+    const d = dragRef.current;
+    if (!d || !timeline) return;
+
+    const dx = e.clientX - d.startX;
+    if (Math.abs(dx) > 2) d.moved = true;
+
+    if (d.mode === "scrub") {
+      const frac = Math.max(0, Math.min(1, (e.clientX - d.trackLeft) / d.trackWidth));
+      setPlayheadSec(frac * timeline.duration_sec);
+      return;
+    }
+
+    const deltaBars = Math.round((dx / d.trackWidth) * totalBars);
+    if (d.mode === "move") {
+      const span = d.origEnd - d.origStart;
+      const nextStart = Math.max(0, Math.min(totalBars - span, d.origStart + deltaBars));
+      setBarStart(nextStart);
+      setBarEnd(nextStart + span);
+    } else if (d.mode === "trim-left") {
+      const minStart = Math.max(0, d.origEnd - 12);
+      const maxStart = d.origEnd - 1;
+      const nextStart = Math.max(minStart, Math.min(maxStart, d.origStart + deltaBars));
+      setBarStart(nextStart);
+    } else if (d.mode === "trim-right") {
+      const minEnd = d.origStart + 1;
+      const maxEnd = Math.min(totalBars, d.origStart + 12);
+      const nextEnd = Math.max(minEnd, Math.min(maxEnd, d.origEnd + deltaBars));
+      setBarEnd(nextEnd);
+    }
+  }
+
+  function onTrimmerPointerUp(e: React.PointerEvent<HTMLElement>) {
+    const d = dragRef.current;
+    if (!d || !timeline) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    dragRef.current = null;
+    setActiveDrag(null);
+
+    if (d.mode === "scrub") {
+      const frac = Math.max(0, Math.min(1, (e.clientX - d.trackLeft) / d.trackWidth));
+      seekPlayer(frac * timeline.duration_sec, false);
+    } else if (d.moved) {
+      // Sync player smoothly to 1-bar lead-in after repositioning/trimming the clip
+      seekPlayer(leadInSecFor(barStart), false);
+    }
+  }
+
+  // Click anywhere outside the bracket on the filmstrip -> slide bracket smoothly there
+  function onStripBackgroundClick(e: React.MouseEvent<HTMLDivElement>) {
+    if (!timeline || !trackCanvasRef.current) return;
+    const rect = trackCanvasRef.current.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const clickedBar = Math.min(totalBars - 1, Math.max(0, Math.floor(frac * totalBars)));
+    const span = Math.max(2, Math.min(12, barEnd - barStart));
+    const nextStart = Math.max(0, Math.min(totalBars - span, Math.floor(clickedBar / 4) * 4));
+    const nextEnd = Math.min(totalBars, nextStart + span);
+    setBarStart(nextStart);
+    setBarEnd(nextEnd);
+    seekPlayer(leadInSecFor(nextStart), false);
   }
 
   function applyPreset(p: PresetItem) {
+    setActivePresetLabel(p.label);
     setPrompt(p.prompt);
     setDensityBias(p.density_bias ?? 0);
     setSlideBias(p.slide_bias ?? 0);
@@ -467,7 +659,6 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         return;
       }
       setRewriteResult(body);
-      // Automatically preview top proposal with 1-bar lead-in!
       if (body.proposals.length > 0) {
         const first = body.proposals[0];
         setPreviewProposalId(first.id);
@@ -563,24 +754,47 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
 
   const hasUnsaved = dirtyMaidata || Boolean(pendingCoverFile) || Boolean(pendingVideoFile);
   const selLeftPct = (barStart / Math.max(1, totalBars)) * 100;
-  const selWidthPct = ((barEnd - barStart) / Math.max(1, totalBars)) * 100;
+  const selRightPct = (barEnd / Math.max(1, totalBars)) * 100;
+  const selWidthPct = Math.max(0.5, selRightPct - selLeftPct);
   const playheadPct =
     timeline && timeline.duration_sec > 0
       ? Math.max(0, Math.min(100, (playheadSec / timeline.duration_sec) * 100))
       : 0;
 
+  // Build ruler ticks every 2 or 4 bars depending on zoom
+  const rulerTicks = useMemo(() => {
+    if (!timeline?.bars.length) return [];
+    const minorStep = zoom === 1 && totalBars > 80 ? 4 : 2;
+    const majorStep = zoom === 1 && totalBars > 80 ? 16 : 8;
+    const items: { bar: number; pct: number; major: boolean; label: string }[] = [];
+    for (let b = 0; b < totalBars; b += minorStep) {
+      const major = b % majorStep === 0;
+      items.push({
+        bar: b,
+        pct: (b / totalBars) * 100,
+        major,
+        label: major ? `${fmtTimeShort(timeline.bars[b].start_sec)}` : "",
+      });
+    }
+    return items;
+  }, [timeline, totalBars, zoom]);
+
+  const hasVisualMedia = videoFrames.length > 0 || Boolean(coverUrl);
+
   return (
     <div className={styles.wrap}>
-      <div className={styles.topBar}>
+      <header className={styles.topBar}>
         <div className={styles.topLeft}>
           <Link href={`/charts/${encodeURIComponent(chart.id)}`} className={styles.backLink}>
             <ArrowLeft size={14} />
-            Back to chart details
+            Back to chart
           </Link>
           <div className={styles.titleRow}>
-            <h1 className={styles.songTitle}>{chart.title}</h1>
-            {chart.artist && <span className={styles.songArtist}>{chart.artist}</span>}
-            <span className={styles.betaTag}>Region Studio V1 · {modelDisplayName(chart.model)}</span>
+            <h1 className={styles.songTitle}>
+              <span className="hl-lead">{chart.title}</span>
+              {chart.artist && <span className="hl-rest"> {chart.artist}</span>}
+            </h1>
+            <span className={styles.metaTag}>Region Studio · {modelDisplayName(chart.model)}</span>
           </div>
         </div>
 
@@ -605,7 +819,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
 
           <button
             type="button"
-            className={`${ui.pill} ${ui.pillDark} ${c.btnGhost}`}
+            className={`${ui.pill} ${ui.pillDark} ${ui.pillSm}`}
             onClick={handleUndo}
             disabled={!history.length}
           >
@@ -614,20 +828,28 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
 
           <button
             type="button"
-            className={`${ui.pill} ${hasUnsaved ? ui.pillLight : ui.pillDark}`}
+            className={`${ui.pill} ${hasUnsaved ? ui.pillLight : ui.pillDark} ${ui.pillSm}`}
             onClick={handleSaveToZip}
             disabled={saving || !hasUnsaved}
           >
-            <CheckIcon size={14} />
-            {saving ? "Saving…" : hasUnsaved ? "Save to ZIP" : "Saved"}
+            <CheckIcon size={13} />
+            {saving ? "Saving…" : hasUnsaved ? "Save ZIP" : "Saved"}
           </button>
 
           <DownloadButton jobId={chart.id} />
         </div>
-      </div>
+      </header>
 
-      {loadError && <div className={styles.errBox} role="alert">{loadError}</div>}
-      {saveError && <div className={styles.errBox} role="alert">{saveError}</div>}
+      {loadError && (
+        <div className={styles.errBox} role="alert">
+          {loadError}
+        </div>
+      )}
+      {saveError && (
+        <div className={styles.errBox} role="alert">
+          {saveError}
+        </div>
+      )}
       {saveNotice && <div className={styles.saveNotice}>{saveNotice}</div>}
 
       {/* Hidden media pickers */}
@@ -646,147 +868,195 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         onChange={(e) => handlePickVideo(e.target.files?.[0] ?? null)}
       />
 
-      {/* Interactive Cover-Art Timeline */}
-      <section className={styles.timelineCard} aria-label="Interactive cover-art timeline">
-        {coverUrl ? (
-          <div className={styles.timelineBg} style={{ backgroundImage: `url(${coverUrl})` }} />
-        ) : (
-          <div className={styles.timelineBgFallback} />
-        )}
-        <div className={styles.timelineScrim} />
-
-        <div className={styles.timelineInner}>
-          <div className={styles.timelineHead}>
-            <div className={styles.timelineMeta}>
-              {coverUrl && (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={coverUrl} alt="" className={styles.coverThumb} />
-              )}
-              <span className={styles.rangeBadge}>
-                <strong className="num">
-                  Bars {barStart + 1}–{barEnd}
-                </strong>
-                <span>·</span>
-                <span className="num">
-                  {fmtTime(selectionTiming.startSec)} – {fmtTime(selectionTiming.endSec)}
-                </span>
-                <span>·</span>
-                <span className="num">{barEnd - barStart} bars</span>
+      {/* IG-Style Filmstrip & Cover-Art Trimmer */}
+      <section className={styles.trimmerPanel} aria-label="Region timeline trimmer">
+        <div className={styles.trimmerHead}>
+          <div className={styles.trimmerReadout}>
+            <span className={`${styles.rangePrimary} num`}>
+              Bars {barStart + 1}–{barEnd}
+            </span>
+            <span className={`${styles.rangeSecondary} num`}>
+              {fmtTime(selectionTiming.startSec)} – {fmtTime(selectionTiming.endSec)} · {barEnd - barStart} bars
+            </span>
+            {timeline && (
+              <span className={`${styles.rangeStat} num`}>
+                {timeline.bpm} BPM · {selectionTiming.taps} tap / {selectionTiming.slides} slide
               </span>
-              {timeline && (
-                <span className={styles.timelineStats}>
-                  <span className="num">{timeline.bpm}</span> BPM · Region:{" "}
-                  <span className="num">{selectionTiming.taps}</span> tap /{" "}
-                  <span className="num">{selectionTiming.slides}</span> slide (
-                  <span className="num">{selectionTiming.notes}</span> total)
-                </span>
-              )}
-            </div>
-
-            <div className={styles.timelineTools}>
-              <button
-                type="button"
-                className={styles.miniBtn}
-                onClick={() => seekPlayer(selectionLeadInSec, true)}
-                disabled={!chartLoaded}
-              >
-                <PlayIcon size={12} /> Play selection
-              </button>
-              <button type="button" className={styles.miniBtn} onClick={snapToPhrase}>
-                Snap 4-bar
-              </button>
-              <button
-                type="button"
-                className={styles.miniBtn}
-                onClick={() => coverInputRef.current?.click()}
-              >
-                <UploadIcon size={12} /> {coverUrl ? "換曲繪" : "上傳曲繪"}
-              </button>
-              <button
-                type="button"
-                className={styles.miniBtn}
-                onClick={() => videoInputRef.current?.click()}
-              >
-                <UploadIcon size={12} /> {hasVideo ? "換 PV 影片" : "上傳 PV 影片"}
-              </button>
-            </div>
-          </div>
-
-          <div className={styles.barsViewport} title="拖曳框選區間（1–12 小節），或單點快速選取 4 小節樂句">
-            <div
-              className={styles.selectionOverlay}
-              style={{ left: `${selLeftPct}%`, width: `${selWidthPct}%` }}
-            />
-            {timeline && timeline.duration_sec > 0 && (
-              <div className={styles.playhead} style={{ left: `${playheadPct}%` }} />
             )}
+          </div>
 
-            <div className={styles.barsGrid}>
-              {(timeline?.bars ?? []).map((b) => {
-                const selected = b.bar >= barStart && b.bar < barEnd;
-                const tapLike = b.taps + b.holds + b.touches;
-                const tapPct = Math.round((tapLike / maxBarNotes) * 100);
-                const slidePct = Math.round((b.slides / maxBarNotes) * 100);
-                const showTick = b.bar % 4 === 0 && (totalBars <= 72 || b.bar % 8 === 0);
-                return (
-                  <div
-                    key={b.bar}
-                    className={styles.barCol}
-                    data-selected={selected}
-                    data-phrase-start={b.bar % 4 === 0}
-                    onPointerDown={() => onBarPointerDown(b.bar)}
-                    onPointerEnter={() => onBarPointerEnter(b.bar)}
-                    title={`Bar ${b.bar + 1} (${fmtTime(b.start_sec)}) · ${b.taps} tap · ${b.slides} slide`}
-                  >
-                    <div className={styles.barStack} style={{ height: `${Math.min(100, tapPct + slidePct)}%` }}>
-                      {tapLike > 0 && (
-                        <div
-                          className={styles.barTap}
-                          style={{ flex: `${tapLike} 0 0` }}
-                        />
-                      )}
-                      {b.slides > 0 && (
-                        <div
-                          className={styles.barSlide}
-                          style={{ flex: `${b.slides} 0 0` }}
-                        />
-                      )}
+          <div className={styles.trimmerTools}>
+            <button
+              type="button"
+              className={styles.toolBtn}
+              onClick={() => seekPlayer(selectionLeadInSec, true)}
+              disabled={!chartLoaded}
+            >
+              <PlayIcon size={12} /> Play
+            </button>
+
+            <div className={styles.zoomSeg} role="group" aria-label="Timeline zoom">
+              {([1, 2, 3] as const).map((z) => (
+                <button
+                  key={z}
+                  type="button"
+                  className={styles.zoomBtn}
+                  data-active={zoom === z}
+                  onClick={() => {
+                    setZoom(z);
+                    requestAnimationFrame(() => scrollBracketIntoView(barStart, barEnd, totalBars));
+                  }}
+                >
+                  {z === 1 ? "Fit" : `${z}×`}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className={styles.toolBtn}
+              data-active={Boolean(coverUrl)}
+              onClick={() => coverInputRef.current?.click()}
+            >
+              <UploadIcon size={12} /> {coverUrl ? "Cover" : "+ Cover"}
+            </button>
+
+            <button
+              type="button"
+              className={styles.toolBtn}
+              data-active={hasVideo}
+              onClick={() => videoInputRef.current?.click()}
+            >
+              <UploadIcon size={12} /> {hasVideo ? "Video" : "+ PV"}
+            </button>
+          </div>
+        </div>
+
+        <div ref={scrollShellRef} className={styles.scrollShell}>
+          <div
+            ref={trackCanvasRef}
+            className={styles.trackCanvas}
+            style={{ width: trackMinWidthPx ? `${trackMinWidthPx}px` : "100%" }}
+          >
+            {/* Ruler (scrub playhead) */}
+            <div
+              className={styles.ruler}
+              onPointerDown={(e) => startTrimmerDrag(e, "scrub")}
+              onPointerMove={onTrimmerPointerMove}
+              onPointerUp={onTrimmerPointerUp}
+              onPointerCancel={onTrimmerPointerUp}
+              title="Drag ruler to scrub playhead"
+            >
+              {rulerTicks.map((t) => (
+                <div key={t.bar} style={{ position: "absolute", left: `${t.pct}%`, top: 0, bottom: 0 }}>
+                  {t.label && <span className={styles.rulerLabel}>{t.label}</span>}
+                  <span className={styles.rulerTick} data-major={t.major} />
+                </div>
+              ))}
+            </div>
+
+            {/* Filmstrip / Cover-Art Track + Trimmer Bracket */}
+            <div className={styles.stripFrame}>
+              <div className={styles.stripClip} onClick={onStripBackgroundClick}>
+                {videoFrames.length > 0 ? (
+                  <>
+                    <div className={styles.videoFrames}>
+                      {videoFrames.map((src, i) => (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img key={i} src={src} alt="" className={styles.videoFrameImg} draggable={false} />
+                      ))}
                     </div>
-                    {showTick && <span className={`${styles.barLabel} num`}>{b.bar + 1}</span>}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                    <div className={styles.coverStripScrim} />
+                  </>
+                ) : coverUrl ? (
+                  <>
+                    <div
+                      className={styles.coverStrip}
+                      style={{ backgroundImage: `url(${coverUrl})` }}
+                    />
+                    <div className={styles.coverStripScrim} />
+                  </>
+                ) : null}
 
-          <div className={styles.timelineFoot}>
-            <div className={styles.legend}>
-              <span className={styles.legendItem}>
-                <span className={styles.swatchTap} /> Tap / Hold / Touch
-              </span>
-              <span className={styles.legendItem}>
-                <span className={styles.swatchSlide} /> Slide
-              </span>
-              <span>拖曳時間軸框選區間，或單點跳轉 4 小節樂句</span>
+                {/* Subtle monochrome density silhouette */}
+                <div className={styles.waveLayer} data-has-media={hasVisualMedia}>
+                  {(timeline?.bars ?? []).map((b) => {
+                    const pct = Math.max(4, Math.min(100, Math.round((b.notes / maxBarNotes) * 100)));
+                    return (
+                      <div key={b.bar} className={styles.waveBar}>
+                        {b.slides > 0 && <span className={styles.waveSlideDot} />}
+                        <span className={styles.waveStem} style={{ height: `${pct}%` }} />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Unselected dimmed curtains */}
+                <div className={styles.curtainLeft} style={{ width: `${selLeftPct}%` }} />
+                <div className={styles.curtainRight} style={{ width: `${Math.max(0, 100 - selRightPct)}%` }} />
+              </div>
+
+              {/* Tactile IG-style Trimmer Bracket */}
+              <div
+                className={styles.bracket}
+                data-dragging={activeDrag !== null}
+                style={{ left: `${selLeftPct}%`, width: `${selWidthPct}%` }}
+                onPointerDown={(e) => startTrimmerDrag(e, "move")}
+                onPointerMove={onTrimmerPointerMove}
+                onPointerUp={onTrimmerPointerUp}
+                onPointerCancel={onTrimmerPointerUp}
+                title="Drag bracket to move region, or drag left/right handles to trim"
+              >
+                <div className={styles.bracketInner} />
+                <div
+                  className={styles.handleLeft}
+                  onPointerDown={(e) => startTrimmerDrag(e, "trim-left")}
+                  onPointerMove={onTrimmerPointerMove}
+                  onPointerUp={onTrimmerPointerUp}
+                  onPointerCancel={onTrimmerPointerUp}
+                  role="slider"
+                  aria-label="Trim region start"
+                  aria-valuemin={1}
+                  aria-valuemax={barEnd}
+                  aria-valuenow={barStart + 1}
+                  tabIndex={0}
+                >
+                  <span className={styles.handleGrip} />
+                </div>
+                <div
+                  className={styles.handleRight}
+                  onPointerDown={(e) => startTrimmerDrag(e, "trim-right")}
+                  onPointerMove={onTrimmerPointerMove}
+                  onPointerUp={onTrimmerPointerUp}
+                  onPointerCancel={onTrimmerPointerUp}
+                  role="slider"
+                  aria-label="Trim region end"
+                  aria-valuemin={barStart + 1}
+                  aria-valuemax={totalBars}
+                  aria-valuenow={barEnd}
+                  tabIndex={0}
+                >
+                  <span className={styles.handleGrip} />
+                </div>
+              </div>
             </div>
 
-            <div className={styles.nudgers}>
-              <span>起點</span>
-              <button type="button" className={styles.miniBtn} onClick={() => adjustRange(-1, 0)}>
-                −1
-              </button>
-              <button type="button" className={styles.miniBtn} onClick={() => adjustRange(1, 0)}>
-                +1
-              </button>
-              <span>終點</span>
-              <button type="button" className={styles.miniBtn} onClick={() => adjustRange(0, -1)}>
-                −1
-              </button>
-              <button type="button" className={styles.miniBtn} onClick={() => adjustRange(0, 1)}>
-                +1
-              </button>
-            </div>
+            {/* Playhead needle */}
+            {timeline && timeline.duration_sec > 0 && (
+              <div className={styles.playheadLine} style={{ left: `${playheadPct}%` }}>
+                <span className={styles.playheadCap} />
+              </div>
+            )}
           </div>
+        </div>
+
+        <div className={styles.dragHint}>
+          <span>Drag inside the frame to pan · drag side handles to trim (1–12 bars) · click ruler to scrub</span>
+          {timeline && (
+            <span className="num">
+              {fmtTime(playheadSec)} / {fmtTime(timeline.duration_sec)}
+            </span>
+          )}
         </div>
       </section>
 
@@ -795,20 +1065,20 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         {/* Left: Live Web mai Chart X Player */}
         <section className={styles.playerPanel} aria-label="Live chart player">
           <div className={styles.playerBanner}>
-            <span className={styles.playerStatusPill} data-preview={Boolean(activeProposal)}>
+            <span className={styles.playerStatus} data-preview={Boolean(activeProposal)}>
               {activeProposal
-                ? `Previewing #${activeProposal.rank}: ${activeProposal.label}`
-                : "Playing working chart"}
+                ? `Previewing #${activeProposal.rank} · ${activeProposal.label}`
+                : "Working chart"}
             </span>
             <div className={styles.proposalActions}>
               {activeProposal && (
                 <>
-                  <button type="button" className={styles.miniBtn} onClick={previewOriginal}>
-                    Hear original
+                  <button type="button" className={styles.toolBtn} onClick={previewOriginal}>
+                    Original
                   </button>
                   <button
                     type="button"
-                    className={`${ui.pill} ${ui.pillLight}`}
+                    className={`${ui.pill} ${ui.pillLight} ${ui.pillSm}`}
                     onClick={() => applyProposal(activeProposal)}
                   >
                     Apply #{activeProposal.rank}
@@ -825,15 +1095,15 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
               className={styles.iframe}
               title="Web mai Chart X region preview"
             />
-            {!chartLoaded && <div className={styles.iframeLoading}>Loading Web mai Chart X preview…</div>}
+            {!chartLoaded && <div className={styles.iframeLoading}>Loading Web mai Chart X…</div>}
           </div>
         </section>
 
         {/* Right: AI Region Rewrite Controls & Proposals */}
         <section className={styles.rewritePanel} aria-label="Sonata 4.1 region rewrite controls">
           <div className={styles.panelHeading}>
-            <h2>AI 區段重寫建議 (Sonata 4.1)</h2>
-            <span className={`${c.small} ${c.faint} num`}>
+            <h2>Region rewrite</h2>
+            <span className={`${c.mono} ${c.faint}`}>
               Bars {barStart + 1}–{barEnd}
             </span>
           </div>
@@ -841,8 +1111,11 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
           <textarea
             className={styles.promptBox}
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="輸入修改方向，例如：這段改成密集 tap、滑星少一點 / 保留原滑星只重配 tap / 拉高定數"
+            onChange={(e) => {
+              setPrompt(e.target.value);
+              setActivePresetLabel(null);
+            }}
+            placeholder="Describe the change, e.g. denser taps with fewer slides, keep existing slides, or raise density..."
           />
 
           <div className={styles.presets}>
@@ -851,6 +1124,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
                 key={p.label}
                 type="button"
                 className={styles.presetChip}
+                data-on={activePresetLabel === p.label}
                 onClick={() => applyPreset(p)}
               >
                 {p.label}
@@ -858,87 +1132,122 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
             ))}
           </div>
 
-          <div className={styles.toggleRow}>
-            <label className={styles.checkLabel}>
-              <input
-                type="checkbox"
-                checked={keepSlides}
-                onChange={(e) => setKeepSlides(e.target.checked)}
-              />
-              <span>保留原本滑星軌跡（Slide-Lock，只重寫 Tap / Hold / Touch）</span>
-            </label>
-          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={keepSlides}
+            data-on={keepSlides}
+            className={styles.switchRow}
+            onClick={() => {
+              setKeepSlides((v) => !v);
+              setActivePresetLabel(null);
+            }}
+          >
+            <span className={styles.switchText}>
+              <span className={styles.switchTitle}>Keep existing slides</span>
+              <span className={styles.switchSub}>Lock current slide paths and rewrite tap, hold, and touch notes only</span>
+            </span>
+            <span className={styles.switchTrack} data-on={keepSlides} aria-hidden="true">
+              <span className={styles.switchThumb} />
+            </span>
+          </button>
 
-          <details className={styles.advancedDetails}>
-            <summary>進階微調滑桿（密度 / 滑星 / Touch / 定數偏移 / 溫度）</summary>
+          <button
+            type="button"
+            className={styles.knobsToggle}
+            aria-expanded={showKnobs}
+            onClick={() => setShowKnobs((v) => !v)}
+          >
+            <span>Fine-tune parameters</span>
+            <span className={styles.knobsToggleMeta}>{showKnobs ? "Hide" : "Show"}</span>
+          </button>
+
+          {showKnobs && (
             <div className={styles.sliderGrid}>
               <label className={styles.sliderItem}>
                 <span className={styles.sliderHead}>
-                  <span>Tap 密度偏移</span>
+                  <span>Tap density bias</span>
                   <span className="num">{densityBias.toFixed(2)}</span>
                 </span>
                 <input
                   type="range"
+                  className={styles.rangeInput}
                   min={-1.5}
                   max={1.5}
                   step={0.05}
                   value={densityBias}
-                  onChange={(e) => setDensityBias(Number(e.target.value))}
+                  onChange={(e) => {
+                    setDensityBias(Number(e.target.value));
+                    setActivePresetLabel(null);
+                  }}
                 />
               </label>
 
               <label className={styles.sliderItem}>
                 <span className={styles.sliderHead}>
-                  <span>滑星比例偏移</span>
+                  <span>Slide bias</span>
                   <span className="num">{slideBias.toFixed(2)}</span>
                 </span>
                 <input
                   type="range"
+                  className={styles.rangeInput}
                   min={-4.0}
                   max={1.5}
                   step={0.1}
                   value={slideBias}
-                  onChange={(e) => setSlideBias(Number(e.target.value))}
+                  onChange={(e) => {
+                    setSlideBias(Number(e.target.value));
+                    setActivePresetLabel(null);
+                  }}
                 />
               </label>
 
               <label className={styles.sliderItem}>
                 <span className={styles.sliderHead}>
-                  <span>Touch 比例偏移</span>
+                  <span>Touch bias</span>
                   <span className="num">{touchBias.toFixed(2)}</span>
                 </span>
                 <input
                   type="range"
+                  className={styles.rangeInput}
                   min={-2.5}
                   max={1.8}
                   step={0.1}
                   value={touchBias}
-                  onChange={(e) => setTouchBias(Number(e.target.value))}
+                  onChange={(e) => {
+                    setTouchBias(Number(e.target.value));
+                    setActivePresetLabel(null);
+                  }}
                 />
               </label>
 
               <label className={styles.sliderItem}>
                 <span className={styles.sliderHead}>
-                  <span>區段定數偏移</span>
+                  <span>Region level delta</span>
                   <span className="num">{levelDelta >= 0 ? `+${levelDelta.toFixed(1)}` : levelDelta.toFixed(1)}</span>
                 </span>
                 <input
                   type="range"
+                  className={styles.rangeInput}
                   min={-2.0}
                   max={2.0}
                   step={0.1}
                   value={levelDelta}
-                  onChange={(e) => setLevelDelta(Number(e.target.value))}
+                  onChange={(e) => {
+                    setLevelDelta(Number(e.target.value));
+                    setActivePresetLabel(null);
+                  }}
                 />
               </label>
 
               <label className={styles.sliderItem}>
                 <span className={styles.sliderHead}>
-                  <span>創意溫度</span>
+                  <span>Temperature</span>
                   <span className="num">{temperature.toFixed(2)}</span>
                 </span>
                 <input
                   type="range"
+                  className={styles.rangeInput}
                   min={0.82}
                   max={1.2}
                   step={0.02}
@@ -947,7 +1256,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
                 />
               </label>
             </div>
-          </details>
+          )}
 
           <button
             type="button"
@@ -956,18 +1265,21 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
             disabled={rewriting || !workingMaidata}
             aria-busy={rewriting || undefined}
           >
-            {rewriting ? "Sonata 4.1 產生 3 個提案與 HandSim 3.0 接縫審核中…" : "產生 3 個區段改寫提案"}
+            {rewriting ? "Generating proposals & auditing stitch…" : "Generate 3 proposals"}
           </button>
 
-          {rewriteError && <div className={styles.errBox} role="alert">{rewriteError}</div>}
+          {rewriteError && (
+            <div className={styles.errBox} role="alert">
+              {rewriteError}
+            </div>
+          )}
 
           {rewriteResult && (
             <>
               <div className={styles.resultsMeta}>
-                <span>
-                  原本區段：<strong className="num">{rewriteResult.original.taps}</strong> Tap ·{" "}
-                  <strong className="num">{rewriteResult.original.slides}</strong> Slide ·{" "}
-                  <strong className="num">{rewriteResult.original.notes}</strong> Total
+                <span className="num">
+                  Original: {rewriteResult.original.taps} tap · {rewriteResult.original.slides} slide ·{" "}
+                  {rewriteResult.original.notes} total
                 </span>
                 <span className="num">
                   Lv {rewriteResult.base_level.toFixed(1)} → {rewriteResult.effective_level.toFixed(1)} ·{" "}
@@ -979,7 +1291,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
                 <div className={styles.tagRow}>
                   {rewriteResult.interpreted.interpreted_tags.map((tag) => (
                     <span key={tag} className={styles.interpTag}>
-                      {tag}
+                      {TAG_LABELS[tag] ?? tag}
                     </span>
                   ))}
                 </div>
@@ -1000,55 +1312,48 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
                         </span>
                         <span className={styles.auditBadge} data-warn={hasWarn}>
                           {hasWarn
-                            ? `無理 ${prop.stitch_audit.infeasible} · ovl ${prop.stitch_audit.overload} · def ${prop.stitch_audit.strict_defects}`
-                            : `0 無理 · Awk ${prop.stitch_audit.awkward_mean.toFixed(2)}`}
+                            ? `${prop.stitch_audit.infeasible} infeasible · ${prop.stitch_audit.overload} overload · ${prop.stitch_audit.strict_defects} defect`
+                            : `0 infeasible · awk ${prop.stitch_audit.awkward_mean.toFixed(2)}`}
                         </span>
                       </div>
 
-                      <div className={`${styles.metricRow} num`}>
+                      <div className={styles.metricRow}>
                         <span>
                           Tap {prop.region_metrics.taps}
                           {prop.delta.taps !== 0 && (
-                            <span className={prop.delta.taps > 0 ? styles.deltaPos : styles.deltaNeg}>
-                              ({fmtDelta(prop.delta.taps)})
-                            </span>
+                            <span className={styles.deltaMuted}>({fmtDelta(prop.delta.taps)})</span>
                           )}
                         </span>
                         <span>
                           Slide {prop.region_metrics.slides}
                           {prop.delta.slides !== 0 && (
-                            <span className={prop.delta.slides > 0 ? styles.deltaPos : styles.deltaNeg}>
-                              ({fmtDelta(prop.delta.slides)})
-                            </span>
+                            <span className={styles.deltaMuted}>({fmtDelta(prop.delta.slides)})</span>
                           )}
                         </span>
                         <span>
                           Total {prop.region_metrics.notes}
                           {prop.delta.notes !== 0 && (
-                            <span className={prop.delta.notes > 0 ? styles.deltaPos : styles.deltaNeg}>
-                              ({fmtDelta(prop.delta.notes)})
-                            </span>
+                            <span className={styles.deltaMuted}>({fmtDelta(prop.delta.notes)})</span>
                           )}
                         </span>
-                        {prop.region_metrics.touches > 0 && (
-                          <span>Touch {prop.region_metrics.touches}</span>
-                        )}
+                        {prop.region_metrics.touches > 0 && <span>Touch {prop.region_metrics.touches}</span>}
                       </div>
 
                       <div className={styles.proposalActions}>
                         <button
                           type="button"
-                          className={styles.miniBtn}
+                          className={styles.toolBtn}
+                          data-active={isPreviewing}
                           onClick={() => previewProposal(prop)}
                         >
                           <PlayIcon size={12} /> {isPreviewing ? "Replay" : "Preview"}
                         </button>
                         <button
                           type="button"
-                          className={`${ui.pill} ${ui.pillLight}`}
+                          className={`${ui.pill} ${ui.pillLight} ${ui.pillSm}`}
                           onClick={() => applyProposal(prop)}
                         >
-                          <CheckIcon size={13} /> Apply to chart
+                          <CheckIcon size={13} /> Apply
                         </button>
                       </div>
                     </div>
