@@ -11,7 +11,8 @@ import {
 } from "./config";
 import { ApiError } from "./errors";
 import { newId } from "./ids";
-import { originRlhfPool, originRlhfValidateEdit, type OriginEditAudit } from "./origin";
+import { runInBackground } from "./kv";
+import { originRlhfGenerateOne, originRlhfPool, originRlhfValidateEdit, type OriginEditAudit, type OriginRlhfClip } from "./origin";
 import {
   assembleClipMaidata,
   filterValidReasons,
@@ -188,6 +189,94 @@ export type BlindClipAssignment = {
   stats: UserRlhfStats;
 };
 
+async function buildAssignment(userId: string, chosen: RlhfClip, stats: UserRlhfStats): Promise<BlindClipAssignment> {
+  const swapped = Math.random() < 0.5;
+  const token = await signAssignmentToken({
+    u: userId,
+    c: chosen.id,
+    s: swapped,
+    t: Date.now(),
+  });
+
+  const leftMaidata = swapped ? chosen.maidataB : chosen.maidataA;
+  const rightMaidata = swapped ? chosen.maidataA : chosen.maidataB;
+  const leftSnippet = swapped ? chosen.snippetB : chosen.snippetA;
+  const rightSnippet = swapped ? chosen.snippetA : chosen.snippetB;
+
+  return {
+    token,
+    clip: {
+      id: chosen.id,
+      songTitle: chosen.songTitle,
+      songArtist: chosen.songArtist,
+      difficulty: chosen.difficulty,
+      level: chosen.level,
+      slot: chosen.slot,
+      bpm: chosen.bpm,
+      firstSec: chosen.firstSec,
+      durationSec: chosen.durationSec,
+      barStart: chosen.barStart,
+      barEnd: chosen.barEnd,
+      audioUrl: `/api/console/rlhf/clips/${encodeURIComponent(chosen.id)}/audio`,
+      headerTemplate: chosen.headerTemplate,
+      left: { label: "A", maidata: leftMaidata, snippet: leftSnippet },
+      right: { label: "B", maidata: rightMaidata, snippet: rightSnippet },
+    },
+    rewards: {
+      voteCents: RLHF_VOTE_REWARD_CENTS,
+      editCents: RLHF_EDIT_REWARD_CENTS,
+      rewriteCents: RLHF_REWRITE_REWARD_CENTS,
+      minListenSeconds: RLHF_MIN_LISTEN_SECONDS,
+    },
+    stats,
+  };
+}
+
+export async function upsertOriginClip(c: OriginRlhfClip): Promise<{ clip: RlhfClip; inserted: boolean }> {
+  const id = newId("clip");
+  const rows = await exec<{ id: string }>(sql`
+    INSERT INTO rlhf_clip (
+      id, origin_clip_id, song_title, song_artist, song_hash,
+      difficulty, level, slot, bpm, first_sec, duration_sec,
+      bar_start, bar_end, model_a, model_b, maidata_a, maidata_b,
+      snippet_a, snippet_b, header_template, meta_a, meta_b,
+      is_calibration, calibration_expected, active
+    )
+    VALUES (
+      ${id}, ${c.clip_id}, ${c.song_title}, ${c.song_artist ?? null}, ${c.song_hash},
+      ${c.difficulty}, ${Number(c.level)}, ${Number(c.slot)}, ${Number(c.bpm)},
+      ${Number(c.first_sec)}, ${Number(c.duration_sec)},
+      ${Number(c.bar_start)}, ${Number(c.bar_end)},
+      ${c.model_a}, ${c.model_b}, ${c.maidata_a}, ${c.maidata_b},
+      ${c.snippet_a}, ${c.snippet_b}, ${c.header_template},
+      ${JSON.stringify(c.meta_a ?? {})}::jsonb,
+      ${JSON.stringify(c.meta_b ?? {})}::jsonb,
+      ${Boolean(c.is_calibration)}, ${c.calibration_expected ?? null}, true
+    )
+    ON CONFLICT (origin_clip_id) DO NOTHING
+    RETURNING id
+  `);
+  const [clip] = await db()
+    .select()
+    .from(schema.rlhfClip)
+    .where(eq(schema.rlhfClip.originClipId, c.clip_id))
+    .limit(1);
+  if (!clip) throw new ApiError("api_error", "Could not persist generated RLHF clip.");
+  return { clip, inserted: rows.length > 0 };
+}
+
+/** Generates a brand-new 4-bar blind comparison clip in real time on the GPU origin and assigns it immediately. */
+export async function generateFreshClipForUser(userId: string): Promise<{
+  assignment: BlindClipAssignment;
+  stats: UserRlhfStats;
+}> {
+  const rawClip = await originRlhfGenerateOne({ bars: 4 });
+  const { clip } = await upsertOriginClip(rawClip);
+  const stats = await getUserRlhfStats(userId);
+  const assignment = await buildAssignment(userId, clip, stats);
+  return { assignment, stats };
+}
+
 export async function getNextClipForUser(userId: string): Promise<{
   assignment: BlindClipAssignment | null;
   stats: UserRlhfStats;
@@ -219,51 +308,19 @@ export async function getNextClipForUser(userId: string): Promise<{
     return { assignment: null, stats };
   }
 
+  // Silently warm-generate 1 fresh clip in the background when the user is nearly through ready clips.
+  if (stats.remainingClips <= 2) {
+    runInBackground(
+      originRlhfGenerateOne({ bars: 4 })
+        .then((c) => upsertOriginClip(c))
+        .catch(() => undefined),
+    );
+  }
+
   // Randomly sample from the least-voted candidates to diversify songs across sessions.
   const chosen: RlhfClip = candidates[Math.floor(Math.random() * candidates.length)];
-  const swapped = Math.random() < 0.5;
-  const token = await signAssignmentToken({
-    u: userId,
-    c: chosen.id,
-    s: swapped,
-    t: Date.now(),
-  });
-
-  const leftMaidata = swapped ? chosen.maidataB : chosen.maidataA;
-  const rightMaidata = swapped ? chosen.maidataA : chosen.maidataB;
-  const leftSnippet = swapped ? chosen.snippetB : chosen.snippetA;
-  const rightSnippet = swapped ? chosen.snippetA : chosen.snippetB;
-
-  return {
-    stats,
-    assignment: {
-      token,
-      clip: {
-        id: chosen.id,
-        songTitle: chosen.songTitle,
-        songArtist: chosen.songArtist,
-        difficulty: chosen.difficulty,
-        level: chosen.level,
-        slot: chosen.slot,
-        bpm: chosen.bpm,
-        firstSec: chosen.firstSec,
-        durationSec: chosen.durationSec,
-        barStart: chosen.barStart,
-        barEnd: chosen.barEnd,
-        audioUrl: `/api/console/rlhf/clips/${encodeURIComponent(chosen.id)}/audio`,
-        headerTemplate: chosen.headerTemplate,
-        left: { label: "A", maidata: leftMaidata, snippet: leftSnippet },
-        right: { label: "B", maidata: rightMaidata, snippet: rightSnippet },
-      },
-      rewards: {
-        voteCents: RLHF_VOTE_REWARD_CENTS,
-        editCents: RLHF_EDIT_REWARD_CENTS,
-        rewriteCents: RLHF_REWRITE_REWARD_CENTS,
-        minListenSeconds: RLHF_MIN_LISTEN_SECONDS,
-      },
-      stats,
-    },
-  };
+  const assignment = await buildAssignment(userId, chosen, stats);
+  return { stats, assignment };
 }
 
 // ---------------------------------------------------------------- submit & atomic reward
@@ -465,30 +522,8 @@ export async function syncClipsFromOrigin(limit = 200): Promise<{
   let inserted = 0;
 
   for (const c of clips) {
-    const id = newId("clip");
-    const rows = await exec<{ id: string }>(sql`
-      INSERT INTO rlhf_clip (
-        id, origin_clip_id, song_title, song_artist, song_hash,
-        difficulty, level, slot, bpm, first_sec, duration_sec,
-        bar_start, bar_end, model_a, model_b, maidata_a, maidata_b,
-        snippet_a, snippet_b, header_template, meta_a, meta_b,
-        is_calibration, calibration_expected, active
-      )
-      VALUES (
-        ${id}, ${c.clip_id}, ${c.song_title}, ${c.song_artist ?? null}, ${c.song_hash},
-        ${c.difficulty}, ${Number(c.level)}, ${Number(c.slot)}, ${Number(c.bpm)},
-        ${Number(c.first_sec)}, ${Number(c.duration_sec)},
-        ${Number(c.bar_start)}, ${Number(c.bar_end)},
-        ${c.model_a}, ${c.model_b}, ${c.maidata_a}, ${c.maidata_b},
-        ${c.snippet_a}, ${c.snippet_b}, ${c.header_template},
-        ${JSON.stringify(c.meta_a ?? {})}::jsonb,
-        ${JSON.stringify(c.meta_b ?? {})}::jsonb,
-        ${Boolean(c.is_calibration)}, ${c.calibration_expected ?? null}, true
-      )
-      ON CONFLICT (origin_clip_id) DO NOTHING
-      RETURNING id
-    `);
-    if (rows.length > 0) inserted += 1;
+    const res = await upsertOriginClip(c);
+    if (res.inserted) inserted += 1;
   }
 
   const [cnt] = await exec<{ n: number }>(sql`select count(*)::int as n from rlhf_clip where active = true`);

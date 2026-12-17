@@ -333,6 +333,13 @@ const server = createServer(async (req, res) => {
       });
     }
 
+    if (req.method === "POST" && path === "/rlhf/generate-one") {
+      const id = `mock_clip_${randomUUID().slice(0, 8)}`;
+      const fresh = { ...MOCK_RLHF_CLIPS[0], clip_id: id, song_title: `Live Mock Clip (${id.slice(-4)})` };
+      MOCK_RLHF_CLIPS.push(fresh);
+      return send(res, 200, { ok: true, clip: fresh });
+    }
+
     if (req.method === "POST" && path === "/rlhf/pool/refill") {
       return send(res, 202, { started: true, refilling: false, count: MOCK_RLHF_CLIPS.length, bars: 4 });
     }

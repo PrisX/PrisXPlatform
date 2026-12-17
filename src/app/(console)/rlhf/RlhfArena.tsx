@@ -56,6 +56,9 @@ export function RlhfArena({
   const [assignment, setAssignment] = useState<BlindClipAssignment | null>(initialAssignment);
   const [stats, setStats] = useState<UserRlhfStats>(initialStats);
   const [loadingNext, setLoadingNext] = useState(false);
+  const [generatingLive, setGeneratingLive] = useState(!initialAssignment);
+  const [genError, setGenError] = useState<string | null>(null);
+  const autoGenStartedRef = useRef(false);
 
   // Player state
   const [playerReady, setPlayerReady] = useState(false);
@@ -309,11 +312,11 @@ export function RlhfArena({
     }
   }
 
-  async function loadNextClip() {
-    setLoadingNext(true);
+  const resetClipUiState = useCallback(() => {
     setChartLoaded(false);
     setPlayerError(null);
     setSubmitError(null);
+    setGenError(null);
     setReveal(null);
     setChoice(null);
     setReasons([]);
@@ -325,11 +328,70 @@ export function RlhfArena({
     setListenRight(0);
     setActiveSide("left");
     activeSideRef.current = "left";
+  }, []);
+
+  const generateFreshClip = useCallback(async () => {
+    resetClipUiState();
+    setGeneratingLive(true);
+    try {
+      const res = await fetch("/api/console/rlhf/generate", { method: "POST" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setGenError(errorMessage(body, `Could not generate a live clip right now (HTTP ${res.status}).`));
+        return;
+      }
+      const data = body as { assignment: BlindClipAssignment; stats: UserRlhfStats };
+      setAssignment(data.assignment);
+      setStats(data.stats);
+    } catch {
+      setGenError("Could not reach the GPU origin for real-time generation.");
+    } finally {
+      setGeneratingLive(false);
+    }
+  }, [resetClipUiState]);
+
+  // If the user enters /rlhf with zero unseen clips, immediately generate one in real time on the GPU origin.
+  useEffect(() => {
+    if (initialAssignment || autoGenStartedRef.current) return;
+    autoGenStartedRef.current = true;
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/console/rlhf/generate", { method: "POST" });
+        const body = await res.json().catch(() => null);
+        if (!active) return;
+        if (!res.ok) {
+          setGenError(errorMessage(body, `Could not generate a live clip right now (HTTP ${res.status}).`));
+          return;
+        }
+        const data = body as { assignment: BlindClipAssignment; stats: UserRlhfStats };
+        setAssignment(data.assignment);
+        setStats(data.stats);
+      } catch {
+        if (active) setGenError("Could not reach the GPU origin for real-time generation.");
+      } finally {
+        if (active) setGeneratingLive(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [initialAssignment]);
+
+  async function loadNextClip() {
+    setLoadingNext(true);
+    resetClipUiState();
     try {
       const res = await fetch("/api/console/rlhf/next");
       const data = (await res.json()) as { assignment: BlindClipAssignment | null; stats: UserRlhfStats };
-      setAssignment(data.assignment);
       setStats(data.stats);
+      if (data.assignment) {
+        setAssignment(data.assignment);
+      } else {
+        setLoadingNext(false);
+        await generateFreshClip();
+        return;
+      }
     } catch {
       setSubmitError("Could not fetch the next clip.");
     } finally {
@@ -337,8 +399,8 @@ export function RlhfArena({
     }
   }
 
-  // Empty queue state
-  if (!assignment && !reveal) {
+  // Live generating or empty state (zero dead-end: always offers instant real-time GPU generation)
+  if ((!assignment && !reveal) || generatingLive) {
     return (
       <>
         <div className={styles.rewardStrip}>
@@ -360,25 +422,25 @@ export function RlhfArena({
             <span className={styles.rewardSub}>Vote 1× · Edit 2× · Rewrite 3×</span>
           </div>
           <div className={styles.rewardCard}>
-            <span className={styles.rewardLabel}>Clips remaining</span>
-            <strong className={`${styles.rewardValue} num`}>0</strong>
-            <span className={styles.rewardSub}>All caught up</span>
+            <span className={styles.rewardLabel}>Mode</span>
+            <strong className={styles.rewardValue}>Real-time</strong>
+            <span className={styles.rewardSub}>{stats.remainingClips} ready · auto-generates</span>
           </div>
         </div>
 
         <EmptyState
-          title="No unseen RLHF clips right now"
+          title={generatingLive ? "Generating a fresh 4-bar comparison clip on GPU…" : "Ready to generate a fresh RLHF clip"}
           art={<ArtPanel motif="hands" tone="moss" id="rlhf-empty" />}
           action={
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button
                 type="button"
                 className={`${ui.pill} ${ui.pillLight} ${ui.pillSm} ${c.btnLight}`}
-                onClick={() => void loadNextClip()}
-                disabled={loadingNext}
+                onClick={() => void generateFreshClip()}
+                disabled={generatingLive || loadingNext}
               >
                 <RefreshIcon size={14} />
-                {loadingNext ? "Checking…" : "Check again"}
+                {generatingLive ? "Generating two versions (~10–15s)…" : "Generate fresh clip now"}
               </button>
               {isAdmin && (
                 <Link href="/admin/rlhf" className={`${ui.pill} ${ui.pillDark} ${ui.pillSm}`}>
@@ -388,8 +450,13 @@ export function RlhfArena({
             </div>
           }
         >
-          You have reviewed every active clip in the pool. New 4-bar clips are added continuously from the GPU server —
-          check back shortly or open Playground with your credits.
+          {genError ? (
+            <span style={{ color: "var(--fg)" }}>{genError}</span>
+          ) : generatingLive ? (
+            "Picking a random song on the server, slicing an active 4-bar phrase (~8s), and generating two blind candidate versions with Sonata 4.1…"
+          ) : (
+            "Click below to pick a random song on the GPU server and generate two fresh short versions in real time."
+          )}
         </EmptyState>
       </>
     );
@@ -480,15 +547,24 @@ export function RlhfArena({
             </div>
           )}
 
-          <div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             <button
               type="button"
               className={`${ui.pill} ${ui.pillLight} ${ui.pillLg} ${c.btnLight}`}
               onClick={() => void loadNextClip()}
-              disabled={loadingNext}
+              disabled={loadingNext || generatingLive}
             >
               {loadingNext ? "Loading next clip…" : "Next clip"}
               <ArrowRight size={14} />
+            </button>
+            <button
+              type="button"
+              className={`${ui.pill} ${ui.pillDark} ${ui.pillLg} ${c.btnGhost}`}
+              onClick={() => void generateFreshClip()}
+              disabled={loadingNext || generatingLive}
+            >
+              <RefreshIcon size={14} />
+              Generate brand-new clip
             </button>
           </div>
         </section>
@@ -612,6 +688,14 @@ export function RlhfArena({
                     }
                   >
                     Restart
+                  </button>
+                  <button
+                    type="button"
+                    className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                    onClick={() => void generateFreshClip()}
+                    disabled={generatingLive || submitting}
+                  >
+                    <RefreshIcon size={12} /> Generate new
                   </button>
                 </div>
                 <span>Models are hidden until you submit</span>

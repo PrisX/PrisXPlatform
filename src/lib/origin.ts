@@ -208,6 +208,29 @@ export async function originRlhfValidateEdit(maidata: string, slot: number): Pro
   }
 }
 
+export async function originRlhfGenerateOne(opts?: {
+  bars?: number;
+  difficulties?: string[];
+  songs_dir?: string;
+}): Promise<OriginRlhfClip> {
+  const response = await call(
+    "/rlhf/generate-one",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(opts ?? {}),
+    },
+    95_000,
+  );
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new ApiError("origin_unavailable_error", `Origin could not generate a live clip: ${text.slice(0, 240)}`);
+  }
+  const body = (await response.json()) as { ok?: boolean; clip?: OriginRlhfClip };
+  if (!body.clip) throw new ApiError("origin_unavailable_error", "Origin returned an empty RLHF clip.");
+  return body.clip;
+}
+
 export async function originRlhfRefill(opts: {
   count?: number;
   bars?: number;
