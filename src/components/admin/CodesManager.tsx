@@ -244,7 +244,7 @@ export function CodesManager({
               <input
                 name="code"
                 className={`field ${styles.codeMono}`}
-                placeholder="MPR22-LAUNCH"
+                placeholder="MPR41-LAUNCH"
                 maxLength={40}
                 autoComplete="off"
               />
@@ -288,7 +288,7 @@ export function CodesManager({
               <input
                 name="note"
                 className="field"
-                placeholder="e.g. MPR 2.2 release bonus"
+                placeholder="e.g. MPR 4.1 release bonus"
                 maxLength={200}
                 autoComplete="off"
               />

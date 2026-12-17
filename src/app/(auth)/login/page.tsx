@@ -40,8 +40,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       art={{ motif: "choreo", tone: "coral" }}
       stamp={{
         topLeft: "PLATE · 04",
-        topRight: "MPR 2.5",
-        bottomLeft: "CHOREOBASE V2",
+        topRight: "MPR 4.1",
+        bottomLeft: "SONATA 4.1 SFT",
         bottomRight: "SIMAI",
       }}
     >
@@ -53,7 +53,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
         <h1 className={styles.title} id="login-title">
           <span className="hl-lead">Sign in to chart a song.</span>
-          <span className="hl-rest"> MPR 2.5 turns audio into a maimai DX chart.</span>
+          <span className="hl-rest"> MPR 4.1 turns audio into a maimai DX chart.</span>
         </h1>
 
         {message && (

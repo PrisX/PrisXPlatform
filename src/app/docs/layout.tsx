@@ -8,7 +8,7 @@ import styles from "./docs.module.css";
 
 export const metadata: Metadata = {
   title: { default: "API docs", template: "%s · PrisX AI API docs" },
-  description: "Documentation for the PrisX AI API: turn a song into a maimai DX chart with MPR.",
+  description: "Documentation for the PrisX AI API: turn a song into a maimai DX chart with MPR 4.1 (Sonata 4.1 SFT).",
   robots: { index: true, follow: true },
 };
 

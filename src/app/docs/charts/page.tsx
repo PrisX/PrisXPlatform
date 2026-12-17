@@ -345,20 +345,20 @@ export default function ChartsPage() {
             desc: <>Shorthand for a single chart, used when <code>charts</code> is absent.</>,
           },
           { name: "title, artist", type: "string", required: false, desc: "Default: the file's tags, otherwise the file name." },
-          { name: "model", type: "string", required: false, desc: <>Default <code>mpr-2.5</code> (or <code>mpr-2.2</code> / <code>mpr-2.0</code>). See <Link href="/docs/models">Models</Link>.</> },
+          { name: "model", type: "string", required: false, desc: <>Default <code>sonata-4.1-sft</code> (or <code>sonata-4.1</code> Base). Earlier MPR 2.x models are retired. See <Link href="/docs/models">Models</Link>.</> },
           {
             name: "controls",
             type: "JSON object",
             required: false,
             desc: (
               <>
-                Optional model tuning knobs for <code>mpr-2.5</code> (e.g.{" "}
-                <code>{`{"prior_logit_bias":0.3,"graze_penalty":1.1}`}</code>) or <code>mpr-2.2</code>. Omit for
-                recommended defaults. See <Link href="/docs/models#controls">Tuning controls</Link>.
+                Optional model tuning knobs for <code>sonata-4.1-sft</code> or <code>sonata-4.1</code> (e.g.{" "}
+                <code>{`{"temperature":1.0,"slide_geom_temperature":1.0}`}</code>). Omit for recommended defaults. See{" "}
+                <Link href="/docs/models#controls">Tuning controls</Link>.
               </>
             ),
           },
-          { name: "rerank", type: "string", required: false, desc: <><code>none</code> (default). <code>handsim2</code> is experimental and supported on <code>mpr-2.0</code> only.</> },
+          { name: "rerank", type: "string", required: false, desc: <><code>none</code> (default). Two-hand kinematics and 33-sensor slide physics are built directly into Sonata 4.1; external reranking is not used.</> },
           { name: "seed", type: "integer", required: false, desc: "A non-negative integer." },
         ]}
       />
@@ -381,7 +381,7 @@ export default function ChartsPage() {
   "billed_seconds": 155,
   "charts": [{ "difficulty": "MASTER", "level": 13.7 }],
   "cost": { "amount": "2.59", "currency": "USD" },
-  "balance": { "available": "30.00", "currency": "USD" }
+  "balance": { "available": "10.00", "currency": "USD" }
 }`}
       />
 
@@ -462,7 +462,7 @@ export default function ChartsPage() {
           { name: "title, artist, filename", type: "string", desc: "Song metadata and the uploaded file name." },
           { name: "duration_seconds", type: "number", desc: "Length of the audio, in seconds." },
           { name: "charts", type: "object[]", desc: <>The requested <code>difficulty</code> and <code>level</code> of each chart.</> },
-          { name: "controls", type: "object | null", desc: <>Custom tuning controls sent for <code>mpr-2.5</code> or <code>mpr-2.2</code>, or null for defaults.</> },
+          { name: "controls", type: "object | null", desc: <>Custom tuning controls sent for <code>sonata-4.1-sft</code> or <code>sonata-4.1</code>, or null for defaults.</> },
           { name: "seed", type: "integer | null", desc: "The seed you sent, or null." },
           {
             name: "cost",

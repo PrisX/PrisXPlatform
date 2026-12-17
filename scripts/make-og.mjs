@@ -140,11 +140,11 @@ const card = h(
       "div",
       { style: { display: "flex", flexDirection: "column" } },
       h("div", { style: { fontSize: 80, fontWeight: 600, color: FG, letterSpacing: "-0.035em", lineHeight: 1 } }, "Chart a song,"),
-      h("div", { style: { fontFamily: "Serif", fontSize: 80, color: FG2, letterSpacing: "-0.02em", lineHeight: 1.15 } }, "with MPR 2.5."),
+      h("div", { style: { fontFamily: "Serif", fontSize: 80, color: FG2, letterSpacing: "-0.02em", lineHeight: 1.15 } }, "with MPR 4.1."),
       h(
         "div",
         { style: { marginTop: 28, fontSize: 25, lineHeight: 1.45, color: FG2 } },
-        "The PrisX AI API that turns audio into a maimai DX chart. Closed beta, non-commercial.",
+        "Aria 4.1 & Sonata 4.1 SFT — audio to maimai DX charts. Closed beta, non-commercial.",
       ),
     ),
     h("div", { style: { fontFamily: "Mono", fontSize: 20, color: FG3 } }, "platform.prisx.tech"),

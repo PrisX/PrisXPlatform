@@ -87,7 +87,7 @@ export default async function BillingPage() {
           context={
             <>
               A one-time <Credits cents={BETA_GRANT_CENTS} word={false} /> beta grant when you first pass the closed-beta
-              check, plus any adjustments.
+              check, plus any RLHF rewards or adjustments.
             </>
           }
         />

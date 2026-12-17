@@ -16,6 +16,9 @@ import {
   MAX_CHARTS_PER_JOB,
   MIN_BILLED_SECONDS,
   PRICE_CENTS_PER_AUDIO_MINUTE,
+  RLHF_EDIT_REWARD_CENTS,
+  RLHF_REWRITE_REWARD_CENTS,
+  RLHF_VOTE_REWARD_CENTS,
 } from "@/lib/config";
 import { billedSeconds, formatUsd, jobCostCents } from "@/lib/pricing";
 
@@ -77,7 +80,13 @@ export default function CreditsPage() {
       <ul>
         <li>
           Each new account receives a one-time <strong>${formatUsd(BETA_GRANT_CENTS)}</strong> beta grant the first
-          time it passes the access check. Accounts that joined before 30 November 2026 received $10.00. There is no top-up.
+          time it passes the access check.
+        </li>
+        <li>
+          You can earn additional credits in the <Link href="/rlhf">RLHF Arena</Link> by rating 4-bar blind clips (
+          <strong>+${formatUsd(RLHF_VOTE_REWARD_CENTS)}</strong>), editing a candidate in simai (
+          <strong>+${formatUsd(RLHF_EDIT_REWARD_CENTS)}</strong>), or authoring a clip from scratch (
+          <strong>+${formatUsd(RLHF_REWRITE_REWARD_CENTS)}</strong>), with no daily cap.
         </li>
         <li>The cost is charged when a chart job is created.</li>
         <li>A job that fails or is cancelled is refunded in full.</li>

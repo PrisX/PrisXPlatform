@@ -8,7 +8,7 @@ const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], displ
 
 const SITE_NAME = "PrisX AI Platform";
 const SITE_DESCRIPTION =
-  "The PrisX AI API for MPR, the model that charts maimai DX songs. Closed beta, non-commercial.";
+  "The PrisX AI API for MPR 4.1 (Aria 4.1 + Sonata 4.1 SFT), the model that charts maimai DX songs. Closed beta, non-commercial.";
 
 /*
  * The social card is a static file (public/og.png, rendered by `npm run og`), not an
@@ -28,9 +28,9 @@ export const metadata: Metadata = {
     locale: "en_US",
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "PrisX AI Platform. Chart a song, with MPR 2.5." }],
+    images: [{ url: "/og.png?v=4.1", width: 1200, height: 630, alt: "PrisX AI Platform. Chart a song, with MPR 4.1." }],
   },
-  twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION, images: ["/og.png"] },
+  twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION, images: ["/og.png?v=4.1"] },
 };
 
 export const viewport: Viewport = {

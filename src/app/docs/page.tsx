@@ -33,11 +33,11 @@ export default function OverviewPage() {
 
       <h2 id="model">The model</h2>
       <p>
-        Charts default to <strong>{model.name}</strong>, two models working in turn: <strong>Aria 4.1</strong>{" "}
-        decides <em>when</em> notes happen using Mel-Band-RoFormer clean vocal separation and 200 Hz transient features,
-        and <strong>ChoreoBase v2 Flagship</strong> (60M) decides <em>what</em> each note is, <em>where</em> it goes,
-        and <em>which hand</em> plays or sweeps it under a 17-sensor 6-frame real-cabinet model.{" "}
-        <code>mpr-2.2</code> and legacy <code>mpr-2.0</code> remain selectable. See{" "}
+        Charts default to <strong>{model.name}</strong> (MPR 4.1), two models working in turn:{" "}
+        <strong>Aria 4.1</strong> decides <em>when</em> notes happen using Mel-Band-RoFormer clean vocal separation and
+        200 Hz transient features, and <strong>Sonata 4.1 SFT</strong> (124M) decides <em>what</em> each note is,{" "}
+        <em>where</em> it goes, and <em>which hand</em> plays or sweeps it across 4-bar Slide-First phrases under a
+        33-sensor real-cabinet physics model. <code>sonata-4.1</code> (Base) is also selectable. See{" "}
         <Link href="/docs/models">Models</Link>.
       </p>
 
