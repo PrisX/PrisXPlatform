@@ -2101,13 +2101,20 @@ if (IS_EMBED_MODE) {
         tryUpdateBackgroundBrightness();
     };
 
+    let suppressScrubReport = false;
+
     const seekEmbeddedTo = (timeSec, autoplay) => {
         const clamped = Math.max(0, Number(timeSec) || 0);
         if (timeControl) {
             const maxVal = parseFloat(timeControl.max);
             const target = Number.isFinite(maxVal) && maxVal > 0 ? Math.min(maxVal, clamped) : clamped;
-            timeControl.value = String(target);
-            timeControl.dispatchEvent(new Event('change'));
+            suppressScrubReport = true;
+            try {
+                timeControl.value = String(target);
+                timeControl.dispatchEvent(new Event('change'));
+            } finally {
+                suppressScrubReport = false;
+            }
         }
         if (autoplay && !playing) {
             play();
@@ -2115,6 +2122,26 @@ if (IS_EMBED_MODE) {
             pause();
         }
     };
+
+    if (timeControl) {
+        const reportScrub = () => {
+            if (suppressScrubReport) return;
+            const t = parseFloat(timeControl.value);
+            if (!Number.isFinite(t)) return;
+            window.parent?.postMessage(
+                {
+                    type: 'mpr-playback',
+                    playing: Boolean(playing),
+                    currentTime: t,
+                    time: t,
+                    scrubbed: true,
+                },
+                window.location.origin,
+            );
+        };
+        timeControl.addEventListener('input', reportScrub);
+        timeControl.addEventListener('change', reportScrub);
+    }
 
     const loadEmbeddedChart = async (payload) => {
         if (!payload || typeof payload.maidata !== 'string') return;
@@ -2185,15 +2212,18 @@ if (IS_EMBED_MODE) {
     };
 
     const playbackTimer = window.setInterval(() => {
+        const t = Number(realTime) || 0;
         window.parent?.postMessage(
             {
                 type: 'mpr-playback',
                 playing: Boolean(playing),
-                currentTime: Number(realTime) || 0,
+                currentTime: t,
+                time: t,
+                scrubbed: false,
             },
             window.location.origin,
         );
-    }, 250);
+    }, 80);
 
     window.addEventListener('message', (event) => {
         if (event.origin !== window.location.origin) return;

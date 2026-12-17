@@ -200,13 +200,42 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
   const [playerReady, setPlayerReady] = useState(false);
   const [chartLoaded, setChartLoaded] = useState(false);
   const [playheadSec, setPlayheadSec] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [syncFromPlayer, setSyncFromPlayer] = useState(true);
+  const [loopRegion, setLoopRegion] = useState(false);
+  const [markingInBar, setMarkingInBar] = useState<number | null>(null);
   const sentInitialRef = useRef(false);
+  const lastLoopSeekAtRef = useRef(0);
 
   // Trimmer selection [barStart, barEnd) & zoom
   const [barStart, setBarStart] = useState(8);
   const [barEnd, setBarEnd] = useState(12);
   const [zoom, setZoom] = useState<1 | 2 | 3>(2);
   const [activeDrag, setActiveDrag] = useState<DragMode | null>(null);
+
+  // Refs to avoid stale closures inside the 80ms postMessage listener
+  const timelineRef = useRef<OriginChartTimeline | null>(null);
+  const barStartRef = useRef(barStart);
+  const barEndRef = useRef(barEnd);
+  const syncFromPlayerRef = useRef(syncFromPlayer);
+  const loopRegionRef = useRef(loopRegion);
+  const markingInBarRef = useRef<number | null>(markingInBar);
+  useEffect(() => {
+    timelineRef.current = timeline;
+  }, [timeline]);
+  useEffect(() => {
+    barStartRef.current = barStart;
+    barEndRef.current = barEnd;
+  }, [barStart, barEnd]);
+  useEffect(() => {
+    syncFromPlayerRef.current = syncFromPlayer;
+  }, [syncFromPlayer]);
+  useEffect(() => {
+    loopRegionRef.current = loopRegion;
+  }, [loopRegion]);
+  useEffect(() => {
+    markingInBarRef.current = markingInBar;
+  }, [markingInBar]);
 
   const dragRef = useRef<{
     mode: DragMode;
@@ -252,7 +281,29 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     };
   }, [coverUrl]);
 
-  // Listen to Web mai Chart X iframe messages
+  const barIndexAtTime = useCallback((tl: OriginChartTimeline, sec: number): number => {
+    const bars = tl.bars;
+    if (!bars.length) return 0;
+    if (sec <= bars[0].start_sec) return 0;
+    for (let i = 0; i < bars.length; i++) {
+      if (sec < bars[i].end_sec) return i;
+    }
+    return bars.length - 1;
+  }, []);
+
+  const ensureFractionVisible = useCallback((frac: number, smooth = false) => {
+    const shell = scrollShellRef.current;
+    const canvas = trackCanvasRef.current;
+    if (!shell || !canvas) return;
+    const x = frac * canvas.scrollWidth;
+    const pad = Math.min(120, shell.clientWidth * 0.2);
+    if (x < shell.scrollLeft + pad || x > shell.scrollLeft + shell.clientWidth - pad) {
+      const target = Math.max(0, x - shell.clientWidth * 0.45);
+      shell.scrollTo({ left: target, behavior: smooth ? "smooth" : "auto" });
+    }
+  }, []);
+
+  // Listen to Web mai Chart X iframe messages (bidirectional sync: player -> timeline + loop)
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
@@ -263,9 +314,63 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         setPlayerReady(true);
       } else if (msg.type === "mpr-chart-loaded") {
         setChartLoaded(true);
-      } else if (msg.type === "mpr-playback" && typeof msg.time === "number") {
-        if (!dragRef.current || dragRef.current.mode !== "scrub") {
-          setPlayheadSec(msg.time);
+      } else if (msg.type === "mpr-playback") {
+        const rawTime =
+          typeof msg.currentTime === "number"
+            ? msg.currentTime
+            : typeof msg.time === "number"
+              ? msg.time
+              : null;
+        if (typeof msg.playing === "boolean") {
+          setIsPlaying(msg.playing);
+        }
+        if (rawTime === null) return;
+        const draggingScrub = dragRef.current?.mode === "scrub";
+        if (!draggingScrub) {
+          setPlayheadSec(rawTime);
+        }
+
+        const tl = timelineRef.current;
+        if (!tl || !tl.bars.length) return;
+
+        // Keep top timeline scrolled smoothly to follow playhead
+        if (!dragRef.current && tl.duration_sec > 0 && (msg.playing || msg.scrubbed)) {
+          ensureFractionVisible(rawTime / tl.duration_sec, Boolean(msg.scrubbed));
+        }
+
+        // Player scrub / playback -> sync selection bracket on top timeline!
+        if (!dragRef.current) {
+          const inBar = markingInBarRef.current;
+          if (inBar !== null && (msg.scrubbed || msg.playing)) {
+            const bIdx = barIndexAtTime(tl, rawTime);
+            const nextEnd = Math.max(inBar + 1, Math.min(tl.total_bars, Math.min(inBar + 12, bIdx + 1)));
+            setBarStart(inBar);
+            setBarEnd(nextEnd);
+          } else if (msg.scrubbed && syncFromPlayerRef.current) {
+            const bIdx = barIndexAtTime(tl, rawTime);
+            const total = tl.total_bars;
+            const span = Math.max(1, Math.min(12, barEndRef.current - barStartRef.current));
+            const nextStart = Math.max(0, Math.min(total - span, bIdx));
+            setBarStart(nextStart);
+            setBarEnd(nextStart + span);
+          }
+        }
+
+        // Optional Loop Selection during playback
+        if (msg.playing && loopRegionRef.current && !msg.scrubbed && !dragRef.current) {
+          const bS = Math.max(0, Math.min(tl.bars.length - 1, barStartRef.current));
+          const bE = Math.max(bS + 1, Math.min(tl.bars.length, barEndRef.current));
+          const endSec = tl.bars[bE - 1].end_sec;
+          const now = Date.now();
+          if (rawTime >= endSec - 0.04 && rawTime <= endSec + 1.5 && now - lastLoopSeekAtRef.current > 450) {
+            lastLoopSeekAtRef.current = now;
+            const prevBar = bS > 0 ? tl.bars[bS - 1] : tl.bars[bS];
+            const loopStart = bS > 0 ? prevBar.start_sec : Math.max(0, prevBar.start_sec - 0.8);
+            iframeRef.current?.contentWindow?.postMessage(
+              { type: "mpr-seek", timeSec: loopStart, autoplay: true },
+              window.location.origin,
+            );
+          }
         }
       } else if (msg.type === "mpr-chart-error" && typeof msg.message === "string") {
         setLoadError(msg.message);
@@ -273,7 +378,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [barIndexAtTime, ensureFractionVisible]);
 
   const scrollBracketIntoView = useCallback((startBar: number, endBar: number, total: number) => {
     const shell = scrollShellRef.current;
@@ -538,6 +643,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
 
     e.currentTarget.setPointerCapture(e.pointerId);
     setActiveDrag(mode);
+    if (mode !== "scrub") setMarkingInBar(null);
     dragRef.current = {
       mode,
       startX: e.clientX,
@@ -605,6 +711,51 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     }
   }
 
+  const currentPlayerBar = useMemo(() => {
+    if (!timeline?.bars.length) return 0;
+    return barIndexAtTime(timeline, playheadSec);
+  }, [timeline, playheadSec, barIndexAtTime]);
+
+  function handleMarkStart() {
+    if (!timeline) return;
+    const b = Math.max(0, Math.min(totalBars - 1, currentPlayerBar));
+    const span = Math.max(1, Math.min(12, barEnd - barStart));
+    const nextEnd = Math.min(totalBars, Math.max(b + 1, b + span));
+    setBarStart(b);
+    setBarEnd(nextEnd);
+    setMarkingInBar(b);
+    scrollBracketIntoView(b, nextEnd, totalBars);
+  }
+
+  function handleMarkEnd() {
+    if (!timeline) return;
+    const targetEnd = Math.max(1, Math.min(totalBars, currentPlayerBar + 1));
+    const baseStart = markingInBar !== null ? markingInBar : barStart;
+    if (targetEnd <= baseStart) {
+      const nextStart = Math.max(0, targetEnd - 4);
+      setBarStart(nextStart);
+      setBarEnd(targetEnd);
+      scrollBracketIntoView(nextStart, targetEnd, totalBars);
+    } else {
+      const clampedStart = Math.max(baseStart, targetEnd - 12);
+      setBarStart(clampedStart);
+      setBarEnd(targetEnd);
+      scrollBracketIntoView(clampedStart, targetEnd, totalBars);
+    }
+    setMarkingInBar(null);
+  }
+
+  function handleSelectHere() {
+    if (!timeline) return;
+    const span = Math.max(2, Math.min(12, barEnd - barStart));
+    const nextStart = Math.max(0, Math.min(totalBars - span, currentPlayerBar));
+    const nextEnd = Math.min(totalBars, nextStart + span);
+    setBarStart(nextStart);
+    setBarEnd(nextEnd);
+    setMarkingInBar(null);
+    scrollBracketIntoView(nextStart, nextEnd, totalBars);
+  }
+
   // Click anywhere outside the bracket on the filmstrip -> slide bracket smoothly there
   function onStripBackgroundClick(e: React.MouseEvent<HTMLDivElement>) {
     if (!timeline || !trackCanvasRef.current) return;
@@ -616,6 +767,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     const nextEnd = Math.min(totalBars, nextStart + span);
     setBarStart(nextStart);
     setBarEnd(nextEnd);
+    setMarkingInBar(null);
     seekPlayer(leadInSecFor(nextStart), false);
   }
 
@@ -895,6 +1047,26 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
               <PlayIcon size={12} /> Play
             </button>
 
+            <button
+              type="button"
+              className={styles.toolBtn}
+              data-active={loopRegion}
+              onClick={() => setLoopRegion((v) => !v)}
+              title="Loop selected bars during playback"
+            >
+              Loop
+            </button>
+
+            <button
+              type="button"
+              className={styles.toolBtn}
+              data-active={syncFromPlayer}
+              onClick={() => setSyncFromPlayer((v) => !v)}
+              title="Automatically move selection when scrubbing the player below"
+            >
+              Sync scrub
+            </button>
+
             <div className={styles.zoomSeg} role="group" aria-label="Timeline zoom">
               {([1, 2, 3] as const).map((z) => (
                 <button
@@ -1051,10 +1223,15 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         </div>
 
         <div className={styles.dragHint}>
-          <span>Drag inside the frame to pan · drag side handles to trim (1–12 bars) · click ruler to scrub</span>
+          <span>
+            {markingInBar !== null
+              ? `Start set at Bar ${markingInBar + 1} — scrub the player below and click Set end`
+              : "Scrub the player below to move selection automatically, or drag the bracket / handles above"}
+          </span>
           {timeline && (
             <span className="num">
-              {fmtTime(playheadSec)} / {fmtTime(timeline.duration_sec)}
+              Bar {currentPlayerBar + 1} · {fmtTime(playheadSec)} / {fmtTime(timeline.duration_sec)}
+              {isPlaying ? " · Playing" : ""}
             </span>
           )}
         </div>
@@ -1068,9 +1245,37 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
             <span className={styles.playerStatus} data-preview={Boolean(activeProposal)}>
               {activeProposal
                 ? `Previewing #${activeProposal.rank} · ${activeProposal.label}`
-                : "Working chart"}
+                : `Player · Bar ${currentPlayerBar + 1} (${fmtTime(playheadSec)})`}
             </span>
             <div className={styles.proposalActions}>
+              <button
+                type="button"
+                className={styles.toolBtn}
+                data-active={markingInBar !== null}
+                onClick={handleMarkStart}
+                disabled={!timeline}
+                title="Set region start to player's current bar"
+              >
+                Set start
+              </button>
+              <button
+                type="button"
+                className={styles.toolBtn}
+                onClick={handleMarkEnd}
+                disabled={!timeline}
+                title="Set region end to player's current bar"
+              >
+                Set end
+              </button>
+              <button
+                type="button"
+                className={styles.toolBtn}
+                onClick={handleSelectHere}
+                disabled={!timeline}
+                title="Snap current region window to player's position"
+              >
+                Select here
+              </button>
               {activeProposal && (
                 <>
                   <button type="button" className={styles.toolBtn} onClick={previewOriginal}>
