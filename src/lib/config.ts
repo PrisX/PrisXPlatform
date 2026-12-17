@@ -15,10 +15,10 @@ export const DISCORD_OPEN_GUILD_IDS = ["935028085101850624"] as const;
 export const ACCESS_RECHECK_MS = 24 * 60 * 60 * 1000;
 
 /**
- * One-time beta grant, given the first time a user passes the check: about ten MASTER charts of
- * three-minute songs. Raised from $10.00 on 2026-11-30; users granted before keep what they got.
+ * One-time beta grant, given the first time a user passes the check: $10.00 credits.
+ * Users can earn unlimited additional credits in the RLHF Arena ($1 / $5 / $10 tiers).
  */
-export const BETA_GRANT_CENTS = 3000;
+export const BETA_GRANT_CENTS = 1000;
 
 /** $1.00 per minute of audio, per chart (difficulty), billed by the second. */
 export const PRICE_CENTS_PER_AUDIO_MINUTE = 100;
