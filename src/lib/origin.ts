@@ -68,9 +68,20 @@ export async function originHealth(): Promise<{ ok: boolean; busy: boolean; queu
   }
 }
 
-export async function originSubmit(audio: Blob, filename: string, options: OriginOptions): Promise<OriginJob> {
+export async function originSubmit(
+  audio: Blob,
+  filename: string,
+  options: OriginOptions,
+  media?: { cover?: { blob: Blob; filename: string } | null; video?: { blob: Blob; filename: string } | null },
+): Promise<OriginJob> {
   const form = new FormData();
   form.append("audio", audio, filename);
+  if (media?.cover) {
+    form.append("cover", media.cover.blob, media.cover.filename);
+  }
+  if (media?.video) {
+    form.append("video", media.video.blob, media.video.filename);
+  }
   form.append("options", JSON.stringify(options));
   const response = await call("/jobs", { method: "POST", body: form }, 120_000);
   if (!response.ok) {
@@ -110,6 +121,182 @@ export async function originLog(id: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------- Region Studio (Sonata 4.1 V1)
+
+export type OriginTimelineBar = {
+  bar: number;
+  start_sec: number;
+  end_sec: number;
+  notes: number;
+  taps: number;
+  slides: number;
+  holds: number;
+  touches: number;
+};
+
+export type OriginAvailableSlot = {
+  slot: number;
+  difficulty: string;
+  level: number;
+};
+
+export type OriginChartTimeline = {
+  ok: boolean;
+  slot: number;
+  difficulty: string;
+  level: number;
+  available_slots: OriginAvailableSlot[];
+  bpm: number;
+  first_sec: number;
+  total_bars: number;
+  duration_sec: number;
+  bars: OriginTimelineBar[];
+};
+
+export type OriginRegionStats = {
+  notes: number;
+  taps: number;
+  slides: number;
+  holds: number;
+  touches: number;
+};
+
+export type OriginRewriteProposal = {
+  id: string;
+  rank: number;
+  label: string;
+  maidata: string;
+  region_metrics: OriginRegionStats;
+  delta: OriginRegionStats;
+  stitch_audit: {
+    infeasible: number;
+    overload: number;
+    awkward_mean: number;
+    strict_defects: number;
+  };
+};
+
+export type OriginRewriteRegionPayload = {
+  maidata?: string;
+  slot?: number;
+  bar_start: number;
+  bar_end: number;
+  model?: string;
+  prompt?: string;
+  density_bias?: number;
+  slide_bias?: number;
+  touch_bias?: number;
+  level_delta?: number;
+  keep_slides?: boolean;
+  tap_jack_penalty?: number;
+  temperature?: number;
+  num_proposals?: number;
+  seed?: number | null;
+};
+
+export type OriginRewriteRegionResult = {
+  ok: boolean;
+  model: string;
+  slot: number;
+  difficulty: string;
+  base_level: number;
+  effective_level: number;
+  bar_start: number;
+  bar_end: number;
+  start_sec: number;
+  end_sec: number;
+  elapsed_sec: number;
+  interpreted: {
+    density_bias: number;
+    slide_bias: number;
+    touch_bias: number;
+    level_delta: number;
+    keep_slides: boolean;
+    tap_jack_penalty: number;
+    temperature: number;
+    interpreted_tags: string[];
+  };
+  original: OriginRegionStats;
+  proposals: OriginRewriteProposal[];
+};
+
+export async function originInspectChart(
+  originJobId: string,
+  body: { maidata?: string; slot?: number },
+): Promise<OriginChartTimeline> {
+  const response = await call(
+    `/jobs/${encodeURIComponent(originJobId)}/inspect`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    15_000,
+  );
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new ApiError("invalid_request_error", `Could not inspect chart timeline: ${text.slice(0, 240)}`);
+  }
+  return (await response.json()) as OriginChartTimeline;
+}
+
+export async function originRewriteRegion(
+  originJobId: string,
+  body: OriginRewriteRegionPayload,
+): Promise<OriginRewriteRegionResult> {
+  const response = await call(
+    `/jobs/${encodeURIComponent(originJobId)}/rewrite-region`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    125_000,
+  );
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new ApiError("invalid_request_error", `Region rewrite failed: ${text.slice(0, 300)}`);
+  }
+  return (await response.json()) as OriginRewriteRegionResult;
+}
+
+export async function originSaveChart(
+  originJobId: string,
+  payload: {
+    maidata?: string | null;
+    cover?: { blob: Blob; filename: string } | null;
+    video?: { blob: Blob; filename: string } | null;
+    clearCover?: boolean;
+    clearVideo?: boolean;
+  },
+): Promise<{ ok: boolean; bytes: number }> {
+  let response: Response;
+  if (payload.cover || payload.video || payload.clearCover || payload.clearVideo) {
+    const form = new FormData();
+    if (payload.maidata != null) form.append("maidata", payload.maidata);
+    if (payload.cover) form.append("cover", payload.cover.blob, payload.cover.filename);
+    if (payload.video) form.append("video", payload.video.blob, payload.video.filename);
+    if (payload.clearCover) form.append("clear_cover", "1");
+    if (payload.clearVideo) form.append("clear_video", "1");
+    response = await call(`/jobs/${encodeURIComponent(originJobId)}/save-chart`, { method: "POST", body: form }, 90_000);
+  } else {
+    response = await call(
+      `/jobs/${encodeURIComponent(originJobId)}/save-chart`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ maidata: payload.maidata }),
+      },
+      30_000,
+    );
+  }
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new ApiError("invalid_request_error", `Could not save chart: ${text.slice(0, 260)}`);
+  }
+  return (await response.json()) as { ok: boolean; bytes: number };
 }
 
 // ---------------------------------------------------------------- RLHF clip pool

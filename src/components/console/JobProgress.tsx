@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import ui from "@/app/ui.module.css";
 import { ChartPlayerButton } from "./ChartPlayerDialog";
 import styles from "./console.module.css";
@@ -108,6 +109,12 @@ export function JobProgress({
               artist={chart.artist}
               difficulties={chart.charts.map((c) => c.difficulty)}
             />
+            <Link
+              href={`/charts/${encodeURIComponent(chart.id)}/studio`}
+              className={`${ui.pill} ${ui.pillDark} ${styles.btnGhost}`}
+            >
+              Region Studio (Beta)
+            </Link>
             <DownloadButton jobId={chart.id} />
           </>
         )}

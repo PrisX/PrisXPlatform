@@ -1,7 +1,13 @@
 import "server-only";
 import { checkAccess } from "@/lib/access";
 import { getSession } from "@/lib/auth";
-import { MAX_AUDIO_BYTES } from "@/lib/config";
+import {
+  COVER_EXTENSIONS,
+  MAX_COVER_BYTES,
+  MAX_TOTAL_UPLOAD_BYTES,
+  MAX_VIDEO_BYTES,
+  VIDEO_EXTENSIONS,
+} from "@/lib/config";
 import { ApiError, errorResponse } from "@/lib/errors";
 import { newId } from "@/lib/ids";
 import type { ChartRequest } from "@/lib/jobs";
@@ -61,8 +67,11 @@ const FORM_OVERHEAD = 1024 * 1024;
 /** Reads a multipart body, refusing obviously oversized ones before buffering them. */
 export async function readForm(request: Request): Promise<FormData> {
   const length = Number(request.headers.get("content-length") ?? "0");
-  if (length > MAX_AUDIO_BYTES + FORM_OVERHEAD) {
-    throw new ApiError("request_too_large", `Audio files are limited to ${MAX_AUDIO_BYTES / 1024 / 1024} MB.`);
+  if (length > MAX_TOTAL_UPLOAD_BYTES + FORM_OVERHEAD) {
+    throw new ApiError(
+      "request_too_large",
+      `Combined upload is limited to ${Math.round(MAX_TOTAL_UPLOAD_BYTES / 1024 / 1024)} MB.`,
+    );
   }
   try {
     return await request.formData();
@@ -77,6 +86,34 @@ export function audioFrom(form: FormData): File {
     throw new ApiError("invalid_request_error", "Attach the song as the `audio` field.");
   }
   return audio;
+}
+
+export function optionalCoverFrom(form: FormData): File | null {
+  const cover = form.get("cover");
+  if (!(cover instanceof File) || !cover.name || cover.size === 0) return null;
+  const dot = cover.name.lastIndexOf(".");
+  const ext = dot >= 0 ? cover.name.slice(dot).toLowerCase() : "";
+  if (!(COVER_EXTENSIONS as readonly string[]).includes(ext)) {
+    throw new ApiError("invalid_request_error", `Cover art must be one of ${COVER_EXTENSIONS.join(", ")}.`);
+  }
+  if (cover.size > MAX_COVER_BYTES) {
+    throw new ApiError("request_too_large", `Cover art is limited to ${MAX_COVER_BYTES / 1024 / 1024} MB.`);
+  }
+  return cover;
+}
+
+export function optionalVideoFrom(form: FormData): File | null {
+  const video = form.get("video");
+  if (!(video instanceof File) || !video.name || video.size === 0) return null;
+  const dot = video.name.lastIndexOf(".");
+  const ext = dot >= 0 ? video.name.slice(dot).toLowerCase() : "";
+  if (!(VIDEO_EXTENSIONS as readonly string[]).includes(ext)) {
+    throw new ApiError("invalid_request_error", `PV video must be one of ${VIDEO_EXTENSIONS.join(", ")}.`);
+  }
+  if (video.size > MAX_VIDEO_BYTES) {
+    throw new ApiError("request_too_large", `PV video is limited to ${MAX_VIDEO_BYTES / 1024 / 1024} MB.`);
+  }
+  return video;
 }
 
 /** Optional text field: trimmed, or null when missing or empty. */

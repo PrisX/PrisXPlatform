@@ -7,6 +7,8 @@ import {
   controlsFrom,
   handle,
   json,
+  optionalCoverFrom,
+  optionalVideoFrom,
   readForm,
   seedFrom,
   textFrom,
@@ -14,8 +16,9 @@ import {
 
 /**
  * POST /api/console/charts: create a chart job from the Playground. Same multipart fields as
- * POST /v1/charts (audio, charts or difficulty/level, title, artist, model, rerank, controls, seed),
- * authenticated by the session, and recorded without an API key. Responds 202 with the chart object.
+ * POST /v1/charts (audio, optional cover & video, charts or difficulty/level, title, artist,
+ * model, rerank, controls, seed), authenticated by the session, and recorded without an API key.
+ * Responds 202 with the chart object.
  *
  * A route handler rather than a server action: server actions cap request bodies at 1 MB.
  */
@@ -27,6 +30,8 @@ export async function POST(request: Request) {
       userId,
       apiKeyId: null,
       file: audioFrom(form),
+      cover: optionalCoverFrom(form),
+      video: optionalVideoFrom(form),
       title: textFrom(form, "title"),
       artist: textFrom(form, "artist"),
       model: textFrom(form, "model"),

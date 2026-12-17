@@ -133,16 +133,23 @@ export function ChartPlayerDialog({ jobId, title, artist, difficulties, src, onC
     if (!win) return;
     sentRef.current = true;
     const audioCopy = zipData.audioBuffer.slice(0);
+    const transfers: Transferable[] = [audioCopy];
+    const bgCopy = zipData.bgBuffer ? zipData.bgBuffer.slice(0) : null;
+    if (bgCopy) transfers.push(bgCopy);
+    const videoCopy = zipData.videoBuffer ? zipData.videoBuffer.slice(0) : null;
+    if (videoCopy) transfers.push(videoCopy);
     win.postMessage(
       {
         type: "mpr-load-chart",
         maidata: zipData.maidata,
         audioBuffer: audioCopy,
         audioMime: zipData.audioMime,
+        ...(bgCopy ? { bgBuffer: bgCopy, bgMime: zipData.bgMime } : {}),
+        ...(videoCopy ? { videoBuffer: videoCopy, videoMime: zipData.videoMime } : {}),
         preferredDifficulty: preferredSlot,
       },
       window.location.origin,
-      [audioCopy],
+      transfers,
     );
   }, [playerReady, zipData, preferredSlot]);
 

@@ -2050,6 +2050,72 @@ function openSettings(initialTab = 0) {
 // ============================================================
 if (IS_EMBED_MODE) {
     let embedAudioObjectUrl = null;
+    let embedBgObjectUrl = null;
+    let embedVideoObjectUrl = null;
+
+    const applyEmbeddedMedia = (payload) => {
+        if (!payload || typeof payload !== 'object') return;
+        if ('bgBuffer' in payload) {
+            if (embedBgObjectUrl) {
+                URL.revokeObjectURL(embedBgObjectUrl);
+                embedBgObjectUrl = null;
+            }
+            if (payload.bgBuffer) {
+                const bgBlob = new Blob([payload.bgBuffer], { type: payload.bgMime || 'image/png' });
+                backgroundImage = bgBlob;
+                embedBgObjectUrl = URL.createObjectURL(bgBlob);
+                if (gameBackgroundImage) {
+                    gameBackgroundImage.src = embedBgObjectUrl;
+                    gameBackgroundImage.style.display = settings.showBackgroundWhenPaused === false ? 'none' : 'block';
+                }
+            } else {
+                backgroundImage = null;
+                if (gameBackgroundImage) {
+                    gameBackgroundImage.removeAttribute('src');
+                    gameBackgroundImage.style.display = 'none';
+                }
+            }
+        }
+        if ('videoBuffer' in payload) {
+            if (embedVideoObjectUrl) {
+                URL.revokeObjectURL(embedVideoObjectUrl);
+                embedVideoObjectUrl = null;
+            }
+            if (payload.videoBuffer) {
+                const vidBlob = new Blob([payload.videoBuffer], { type: payload.videoMime || 'video/mp4' });
+                backgroundVideo = vidBlob;
+                embedVideoObjectUrl = URL.createObjectURL(vidBlob);
+                if (gameBackgroundVideo) {
+                    gameBackgroundVideo.src = embedVideoObjectUrl;
+                    gameBackgroundVideo.style.display = playing ? 'block' : 'none';
+                }
+            } else {
+                backgroundVideo = null;
+                if (gameBackgroundVideo) {
+                    gameBackgroundVideo.pause();
+                    gameBackgroundVideo.removeAttribute('src');
+                    gameBackgroundVideo.style.display = 'none';
+                }
+            }
+        }
+        tryUpdateBackgroundBrightness();
+    };
+
+    const seekEmbeddedTo = (timeSec, autoplay) => {
+        const clamped = Math.max(0, Number(timeSec) || 0);
+        if (timeControl) {
+            const maxVal = parseFloat(timeControl.max);
+            const target = Number.isFinite(maxVal) && maxVal > 0 ? Math.min(maxVal, clamped) : clamped;
+            timeControl.value = String(target);
+            timeControl.dispatchEvent(new Event('change'));
+        }
+        if (autoplay && !playing) {
+            play();
+        } else if (autoplay === false && playing) {
+            pause();
+        }
+    };
+
     const loadEmbeddedChart = async (payload) => {
         if (!payload || typeof payload.maidata !== 'string') return;
         setDataEmpty();
@@ -2059,6 +2125,8 @@ if (IS_EMBED_MODE) {
         }
         selectedDifficulty = Number(payload.preferredDifficulty) || 5;
         maidataProcess(payload.maidata);
+
+        applyEmbeddedMedia(payload);
 
         if (payload.audioBuffer) {
             const blob = new Blob([payload.audioBuffer], { type: payload.audioMime || 'audio/mpeg' });
@@ -2070,7 +2138,9 @@ if (IS_EMBED_MODE) {
         resize();
         draw();
         updateTimeControlUI(true);
-        if (payload.autoplay) {
+        if (typeof payload.seekToSec === 'number' && payload.seekToSec > 0) {
+            seekEmbeddedTo(payload.seekToSec, Boolean(payload.autoplay));
+        } else if (payload.autoplay) {
             play();
         }
 
@@ -2103,7 +2173,9 @@ if (IS_EMBED_MODE) {
         resize();
         draw();
         updateTimeControlUI(true);
-        if (payload.autoplay) {
+        if (typeof payload.seekToSec === 'number' && payload.seekToSec >= 0) {
+            seekEmbeddedTo(payload.seekToSec, Boolean(payload.autoplay));
+        } else if (payload.autoplay) {
             play();
         }
         window.parent?.postMessage(
@@ -2121,7 +2193,7 @@ if (IS_EMBED_MODE) {
             },
             window.location.origin,
         );
-    }, 350);
+    }, 250);
 
     window.addEventListener('message', (event) => {
         if (event.origin !== window.location.origin) return;
@@ -2144,6 +2216,11 @@ if (IS_EMBED_MODE) {
                     window.location.origin,
                 );
             }
+        } else if (msg.type === 'mpr-set-media') {
+            applyEmbeddedMedia(msg);
+            draw();
+        } else if (msg.type === 'mpr-seek') {
+            seekEmbeddedTo(msg.timeSec, msg.autoplay);
         } else if (msg.type === 'mpr-play') {
             play();
         } else if (msg.type === 'mpr-restart') {
@@ -2159,6 +2236,14 @@ if (IS_EMBED_MODE) {
         if (embedAudioObjectUrl) {
             URL.revokeObjectURL(embedAudioObjectUrl);
             embedAudioObjectUrl = null;
+        }
+        if (embedBgObjectUrl) {
+            URL.revokeObjectURL(embedBgObjectUrl);
+            embedBgObjectUrl = null;
+        }
+        if (embedVideoObjectUrl) {
+            URL.revokeObjectURL(embedVideoObjectUrl);
+            embedVideoObjectUrl = null;
         }
     });
 

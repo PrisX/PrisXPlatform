@@ -29,6 +29,14 @@ export const MAX_AUDIO_SECONDS = 8 * 60;
 /** Largest upload accepted (Workers accept up to 100 MB on the free plan). */
 export const MAX_AUDIO_BYTES = 40 * 1024 * 1024;
 export const AUDIO_EXTENSIONS = [".mp3", ".wav", ".flac", ".ogg", ".m4a"] as const;
+/** Optional jacket / cover art bundled into result.zip as bg.<ext>. */
+export const MAX_COVER_BYTES = 8 * 1024 * 1024;
+export const COVER_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp"] as const;
+/** Optional PV background video bundled into result.zip as pv.<ext>. */
+export const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
+export const VIDEO_EXTENSIONS = [".mp4", ".webm"] as const;
+/** Combined multipart cap across audio + cover + video (fits Cloudflare Worker 100 MB limit). */
+export const MAX_TOTAL_UPLOAD_BYTES = 85 * 1024 * 1024;
 
 /**
  * RLHF Arena tiered credit rewards (no daily cap).

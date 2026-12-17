@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import ui from "@/app/ui.module.css";
 import c from "@/components/console/console.module.css";
 import { Credits } from "@/components/console/Credits";
@@ -17,17 +17,21 @@ import { probeAudioFile } from "@/lib/audio-probe";
 import {
   AUDIO_EXTENSIONS,
   type ControlSpec,
+  COVER_EXTENSIONS,
   DEFAULT_LEVEL,
   DEFAULT_MODEL,
   DIFFICULTIES,
   type Difficulty,
   MAX_AUDIO_BYTES,
   MAX_AUDIO_SECONDS,
+  MAX_COVER_BYTES,
+  MAX_VIDEO_BYTES,
   MODELS,
   type ModelId,
   SONATA41_CONTROLS,
   SONATA41_CONTROL_DEFAULTS,
   SONATA41_PRESETS,
+  VIDEO_EXTENSIONS,
 } from "@/lib/config";
 import { billedSeconds, chartCostCents } from "@/lib/pricing";
 import styles from "./playground.module.css";
@@ -48,6 +52,8 @@ type EstimateBody = {
 
 const MB = 1024 * 1024;
 const ACCEPT = [...AUDIO_EXTENSIONS, "audio/*"].join(",");
+const ACCEPT_COVER = [...COVER_EXTENSIONS, "image/png", "image/jpeg", "image/webp"].join(",");
+const ACCEPT_VIDEO = [...VIDEO_EXTENSIONS, "video/mp4", "video/webm"].join(",");
 
 function extensionOk(name: string) {
   const dot = name.lastIndexOf(".");
@@ -109,11 +115,16 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
   const router = useRouter();
   const uid = useId();
   const input = useRef<HTMLInputElement>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
   const estimateRun = useRef(0);
 
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [mediaError, setMediaError] = useState<string | null>(null);
 
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [estimating, setEstimating] = useState(false);
@@ -147,6 +158,51 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
   const costCents = estimate ? estimate.perChartCents * selected.length : null;
   const overBalance = costCents != null && costCents > balanceCents;
   const submitting = uploadPct != null;
+
+  const coverPreviewUrl = useMemo(() => (coverFile ? URL.createObjectURL(coverFile) : null), [coverFile]);
+
+  useEffect(() => {
+    if (!coverPreviewUrl) return;
+    return () => URL.revokeObjectURL(coverPreviewUrl);
+  }, [coverPreviewUrl]);
+
+  function chooseCover(next: File | null) {
+    setMediaError(null);
+    if (!next) {
+      setCoverFile(null);
+      if (coverInput.current) coverInput.current.value = "";
+      return;
+    }
+    const ext = extensionOf(next.name);
+    if (!(COVER_EXTENSIONS as readonly string[]).includes(ext)) {
+      setMediaError(`Cover art must be ${COVER_EXTENSIONS.join(", ")}.`);
+      return;
+    }
+    if (next.size > MAX_COVER_BYTES) {
+      setMediaError(`Cover art is limited to ${MAX_COVER_BYTES / MB} MB.`);
+      return;
+    }
+    setCoverFile(next);
+  }
+
+  function chooseVideo(next: File | null) {
+    setMediaError(null);
+    if (!next) {
+      setVideoFile(null);
+      if (videoInput.current) videoInput.current.value = "";
+      return;
+    }
+    const ext = extensionOf(next.name);
+    if (!(VIDEO_EXTENSIONS as readonly string[]).includes(ext)) {
+      setMediaError(`PV video must be ${VIDEO_EXTENSIONS.join(", ")}.`);
+      return;
+    }
+    if (next.size > MAX_VIDEO_BYTES) {
+      setMediaError(`PV video is limited to ${MAX_VIDEO_BYTES / MB} MB.`);
+      return;
+    }
+    setVideoFile(next);
+  }
 
   // ------------------------------------------------------------ file
 
@@ -263,6 +319,8 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
     }
     const form = new FormData();
     form.set("audio", file!);
+    if (coverFile) form.set("cover", coverFile);
+    if (videoFile) form.set("video", videoFile);
     form.set("charts", JSON.stringify(list));
     form.set("model", model);
     if (title.trim()) form.set("title", title.trim());
@@ -390,6 +448,96 @@ export function Playground({ initialJob, balanceCents }: { initialJob: ChartObje
               />
             </label>
           </div>
+
+          {/* Optional Cover Art (bg) & PV Video (pv) bundled into zip and used in Preview + Region Studio */}
+          <div className={styles.mediaRow}>
+            <input
+              ref={coverInput}
+              type="file"
+              accept={ACCEPT_COVER}
+              hidden
+              onChange={(e) => chooseCover(e.target.files?.[0] ?? null)}
+            />
+            <input
+              ref={videoInput}
+              type="file"
+              accept={ACCEPT_VIDEO}
+              hidden
+              onChange={(e) => chooseVideo(e.target.files?.[0] ?? null)}
+            />
+
+            <div className={styles.mediaSlot}>
+              {coverPreviewUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element -- local blob preview */
+                <img src={coverPreviewUrl} alt="Cover art preview" className={styles.coverThumb} />
+              ) : (
+                <div className={styles.mediaGlyph} aria-hidden="true">
+                  BG
+                </div>
+              )}
+              <div className={styles.mediaText}>
+                <span className={styles.mediaTitle}>Cover art / 曲繪</span>
+                <span className={`${c.small} ${c.faint}`}>
+                  {coverFile
+                    ? `${coverFile.name} · ${formatBytes(coverFile.size)}`
+                    : `PNG/JPG/WebP ≤ ${MAX_COVER_BYTES / MB} MB · timeline & player backdrop`}
+                </span>
+              </div>
+              <button
+                type="button"
+                className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                onClick={() => coverInput.current?.click()}
+              >
+                {coverFile ? "Replace" : "Add cover"}
+              </button>
+              {coverFile && (
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  onClick={() => chooseCover(null)}
+                  aria-label="Remove cover art"
+                >
+                  <CloseIcon />
+                </button>
+              )}
+            </div>
+
+            <div className={styles.mediaSlot}>
+              <div className={styles.mediaGlyph} aria-hidden="true">
+                PV
+              </div>
+              <div className={styles.mediaText}>
+                <span className={styles.mediaTitle}>Background video / PV</span>
+                <span className={`${c.small} ${c.faint}`}>
+                  {videoFile
+                    ? `${videoFile.name} · ${formatBytes(videoFile.size)}`
+                    : `MP4/WebM ≤ ${MAX_VIDEO_BYTES / MB} MB · bundled as pv.mp4`}
+                </span>
+              </div>
+              <button
+                type="button"
+                className={`${ui.pill} ${ui.pillDark} ${ui.pillSm} ${c.btnGhost}`}
+                onClick={() => videoInput.current?.click()}
+              >
+                {videoFile ? "Replace" : "Add video"}
+              </button>
+              {videoFile && (
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  onClick={() => chooseVideo(null)}
+                  aria-label="Remove video"
+                >
+                  <CloseIcon />
+                </button>
+              )}
+            </div>
+          </div>
+          {mediaError && (
+            <p className={c.error} role="alert">
+              {mediaError}
+            </p>
+          )}
         </fieldset>
 
         {/* ---------------------------------------------------------------- charts */}

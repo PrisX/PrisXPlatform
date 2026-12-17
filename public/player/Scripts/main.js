@@ -7269,6 +7269,16 @@ function setupMprEmbeddedEditorBridge() {
                 if (typeof msg.maidata === 'string') {
                     maidataProcess(msg.maidata);
                 }
+                if (msg.bgBuffer && editorBackgroundImage) {
+                    const bgBlob = new Blob([msg.bgBuffer], { type: msg.bgMime || 'image/png' });
+                    editorBackgroundImage.src = URL.createObjectURL(bgBlob);
+                    editorBackgroundImage.style.display = 'block';
+                }
+                if (msg.videoBuffer && editorBackgroundVideo) {
+                    const vidBlob = new Blob([msg.videoBuffer], { type: msg.videoMime || 'video/mp4' });
+                    editorBackgroundVideo.src = URL.createObjectURL(vidBlob);
+                    editorBackgroundVideo.style.display = 'none';
+                }
                 if (msg.audioBuffer) {
                     if (embedAudioUrl) {
                         URL.revokeObjectURL(embedAudioUrl);

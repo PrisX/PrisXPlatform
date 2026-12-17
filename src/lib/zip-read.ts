@@ -1,7 +1,7 @@
 /**
- * Minimal client-side ZIP reader for finished chart zips (`maidata.txt` + `track.mp3`).
- * Supports STORE (0) and DEFLATE (8) using the browser's built-in `DecompressionStream("deflate-raw")`
- * with zero external dependencies.
+ * Minimal client-side ZIP reader for finished chart zips (`maidata.txt`, `track.mp3`, optional
+ * `bg.*` cover art and `pv.*` background video). Supports STORE (0) and DEFLATE (8) using the
+ * browser's built-in `DecompressionStream("deflate-raw")` with zero external dependencies.
  */
 
 export type ExtractedChartZip = {
@@ -9,6 +9,12 @@ export type ExtractedChartZip = {
   audioBuffer: ArrayBuffer;
   audioMime: string;
   audioName: string;
+  bgBuffer?: ArrayBuffer | null;
+  bgMime?: string | null;
+  bgName?: string | null;
+  videoBuffer?: ArrayBuffer | null;
+  videoMime?: string | null;
+  videoName?: string | null;
 };
 
 const AUDIO_MIME: Record<string, string> = {
@@ -17,6 +23,18 @@ const AUDIO_MIME: Record<string, string> = {
   ".wav": "audio/wav",
   ".flac": "audio/flac",
   ".m4a": "audio/mp4",
+};
+
+const IMAGE_MIME: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+};
+
+const VIDEO_MIME: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
 };
 
 function findEocd(view: DataView): number {
@@ -56,6 +74,12 @@ export async function extractChartZip(buffer: ArrayBuffer): Promise<ExtractedCha
   let audioBytes: Uint8Array | null = null;
   let audioName = "track.mp3";
   let audioMime = "audio/mpeg";
+  let bgBytes: Uint8Array | null = null;
+  let bgName: string | null = null;
+  let bgMime: string | null = null;
+  let videoBytes: Uint8Array | null = null;
+  let videoName: string | null = null;
+  let videoMime: string | null = null;
 
   let pos = centralOffset;
   for (let i = 0; i < totalEntries; i++) {
@@ -76,8 +100,12 @@ export async function extractChartZip(buffer: ArrayBuffer): Promise<ExtractedCha
     const isMaidata = baseName === "maidata.txt";
     const audioExt = Object.keys(AUDIO_MIME).find((ext) => baseName.endsWith(ext));
     const isTrack = Boolean(audioExt && (baseName.startsWith("track") || !audioBytes));
+    const imgExt = Object.keys(IMAGE_MIME).find((ext) => baseName.endsWith(ext));
+    const isBg = Boolean(imgExt && (baseName.startsWith("bg") || baseName.startsWith("jacket") || !bgBytes));
+    const vidExt = Object.keys(VIDEO_MIME).find((ext) => baseName.endsWith(ext));
+    const isVid = Boolean(vidExt && (baseName.startsWith("pv") || baseName.startsWith("bg") || !videoBytes));
 
-    if (!isMaidata && !isTrack) continue;
+    if (!isMaidata && !isTrack && !isBg && !isVid) continue;
 
     if (localHeaderOffset + 30 > bytes.byteLength || view.getUint32(localHeaderOffset, true) !== 0x04034b50) {
       throw new Error(`Corrupt zip entry: ${rawName}`);
@@ -103,6 +131,14 @@ export async function extractChartZip(buffer: ArrayBuffer): Promise<ExtractedCha
       audioBytes = extracted;
       audioName = rawName.split("/").pop() || "track.mp3";
       audioMime = AUDIO_MIME[audioExt];
+    } else if (isBg && imgExt) {
+      bgBytes = extracted;
+      bgName = rawName.split("/").pop() || `bg${imgExt}`;
+      bgMime = IMAGE_MIME[imgExt];
+    } else if (isVid && vidExt) {
+      videoBytes = extracted;
+      videoName = rawName.split("/").pop() || `pv${vidExt}`;
+      videoMime = VIDEO_MIME[vidExt];
     }
   }
 
@@ -113,15 +149,19 @@ export async function extractChartZip(buffer: ArrayBuffer): Promise<ExtractedCha
     throw new Error("Chart zip is missing the audio track.");
   }
 
-  const audioBuffer = audioBytes.buffer.slice(
-    audioBytes.byteOffset,
-    audioBytes.byteOffset + audioBytes.byteLength,
-  ) as ArrayBuffer;
+  const sliceBuf = (arr: Uint8Array) =>
+    arr.buffer.slice(arr.byteOffset, arr.byteOffset + arr.byteLength) as ArrayBuffer;
 
   return {
     maidata: decoder.decode(maidataBytes),
-    audioBuffer,
+    audioBuffer: sliceBuf(audioBytes),
     audioMime,
     audioName,
+    bgBuffer: bgBytes ? sliceBuf(bgBytes) : null,
+    bgMime,
+    bgName,
+    videoBuffer: videoBytes ? sliceBuf(videoBytes) : null,
+    videoMime,
+    videoName,
   };
 }

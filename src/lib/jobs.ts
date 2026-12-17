@@ -39,6 +39,8 @@ export type ChartRequest = {
   userId: string;
   apiKeyId: string | null;
   file: File;
+  cover?: File | null;
+  video?: File | null;
   title?: string | null;
   artist?: string | null;
   model?: string | null;
@@ -195,16 +197,24 @@ export async function createJob(request: ChartRequest): Promise<ChartJob> {
   }
 
   try {
-    const origin = await originSubmit(request.file, request.file.name, {
-      platform_job_id: id,
-      model: model.id,
-      title,
-      artist,
-      charts,
-      rerank,
-      seed: request.seed ?? null,
-      ...(controls ? { controls } : {}),
-    });
+    const origin = await originSubmit(
+      request.file,
+      request.file.name,
+      {
+        platform_job_id: id,
+        model: model.id,
+        title,
+        artist,
+        charts,
+        rerank,
+        seed: request.seed ?? null,
+        ...(controls ? { controls } : {}),
+      },
+      {
+        cover: request.cover ? { blob: request.cover, filename: request.cover.name } : null,
+        video: request.video ? { blob: request.video, filename: request.video.name } : null,
+      },
+    );
     const [row] = await db()
       .update(schema.chartJob)
       .set({ originJobId: origin.id, stage: origin.status === "queued" ? "Queued" : origin.stage ?? null })
@@ -237,6 +247,8 @@ async function finish(job: ChartJob, status: "failed" | "cancelled", error: stri
 }
 
 /** Copies the zip to KV in the background via streaming (zero SSR blocking & low RAM). */
+const MAX_KV_VALUE_BYTES = 20 * 1024 * 1024; // stay safely below Cloudflare KV's 25 MB single-value limit
+
 async function cacheResultInKv(job: ChartJob): Promise<void> {
   if (!job.originJobId) return;
   const kv = await chartsKv();
@@ -244,6 +256,14 @@ async function cacheResultInKv(job: ChartJob): Promise<void> {
   const response = await originResult(job.originJobId);
   if (!response?.body) return;
   const contentLen = Number(response.headers.get("content-length") ?? "0");
+  if (contentLen > MAX_KV_VALUE_BYTES) {
+    // Large zip (e.g. includes PV video): skip KV and stream directly from origin on download/preview.
+    await db()
+      .update(schema.chartJob)
+      .set({ resultBytes: contentLen })
+      .where(eq(schema.chartJob.id, job.id));
+    return;
+  }
   const key = `result/${job.id}.zip`;
   try {
     if (contentLen > 0) {
@@ -254,6 +274,13 @@ async function cacheResultInKv(job: ChartJob): Promise<void> {
         .where(eq(schema.chartJob.id, job.id));
     } else {
       const bytes = await response.arrayBuffer();
+      if (bytes.byteLength > MAX_KV_VALUE_BYTES) {
+        await db()
+          .update(schema.chartJob)
+          .set({ resultBytes: bytes.byteLength })
+          .where(eq(schema.chartJob.id, job.id));
+        return;
+      }
       await kv.put(key, bytes, { expirationTtl: RESULT_TTL_SECONDS });
       await db()
         .update(schema.chartJob)
@@ -388,6 +415,22 @@ export async function getResult(userId: string, id: string): Promise<Response> {
   const live = job.originJobId ? await originResult(job.originJobId).catch(() => null) : null;
   if (live?.body) return new Response(live.body, { headers });
   throw new ApiError("origin_unavailable_error", "The result is not available right now. Try again later.");
+}
+
+/** Invalidate stale KV cache after saving edited maidata / cover / video and re-cache if small. */
+export async function refreshSavedJobResult(job: ChartJob, newBytes: number): Promise<void> {
+  const kv = await chartsKv();
+  if (kv && job.resultKey) {
+    await kv.delete(job.resultKey).catch(() => undefined);
+  }
+  const [updated] = await db()
+    .update(schema.chartJob)
+    .set({ resultKey: null, resultBytes: newBytes })
+    .where(eq(schema.chartJob.id, job.id))
+    .returning();
+  if (updated && newBytes <= MAX_KV_VALUE_BYTES) {
+    runInBackground(cacheResultInKv(updated));
+  }
 }
 
 // ---------------------------------------------------------------- public shape
