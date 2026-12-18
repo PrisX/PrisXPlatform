@@ -37,9 +37,9 @@ type PlayerDialogProps = {
 };
 
 /**
- * Isolated modal dialog hosting the trimmed Web mai Chart X player (GPL-3.0) inside an iframe.
+ * Isolated modal dialog hosting our own KuruMai player (GPL-3.0) inside an iframe.
  * Fetches the chart zip from the authenticated console route, unpacks `maidata.txt` + audio
- * client-side, and passes them across the same-origin `postMessage` bridge.
+ * + optional cover art & PV video client-side, and passes them across the same-origin `postMessage` bridge.
  */
 export function ChartPlayerDialog({ jobId, title, artist, difficulties, src, onClose }: PlayerDialogProps) {
   const titleId = useId();
@@ -185,8 +185,8 @@ export function ChartPlayerDialog({ jobId, title, artist, difficulties, src, onC
         <div className={styles.stage}>
           <iframe
             ref={iframeRef}
-            src="/player/_play/index.html?embed=1"
-            title={`Chart preview: ${title}`}
+            src="/kurumai/embed.html?mode=player&lang=en&playable=on&controlsStyle=docked&controlsLayout=center"
+            title={`KuruMai chart preview: ${title}`}
             className={styles.frame}
             allow="autoplay; fullscreen"
           />
@@ -225,16 +225,16 @@ export function ChartPlayerDialog({ jobId, title, artist, difficulties, src, onC
               <kbd>←</kbd> <kbd>→</kbd> ±5s
             </span>
             <span>
-              <kbd>R</kbd> Restart
+              <kbd>F</kbd> Fullscreen
             </span>
           </div>
           <div className={styles.credit}>
             Player by{" "}
-            <a href="https://github.com/Susuy0725/web-mai-chart-x" target="_blank" rel="noreferrer">
-              Web mai Chart X
+            <a href="https://github.com/owenliu0924/KuruMai" target="_blank" rel="noreferrer">
+              KuruMai
             </a>{" "}
-            (Susuy0725) ·{" "}
-            <a href="/player/LICENSE" target="_blank" rel="noreferrer">
+            ·{" "}
+            <a href="/kurumai/LICENSE" target="_blank" rel="noreferrer">
               GPL-3.0
             </a>
           </div>
@@ -245,7 +245,7 @@ export function ChartPlayerDialog({ jobId, title, artist, difficulties, src, onC
   );
 }
 
-/** Button that opens the embedded Web mai Chart X preview dialog for a finished chart job. */
+/** Button that opens the embedded KuruMai preview dialog for a finished chart job. */
 export function ChartPlayerButton({
   jobId,
   title,

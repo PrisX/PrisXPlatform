@@ -205,7 +205,6 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
   const [loopRegion, setLoopRegion] = useState(false);
   const [markingInBar, setMarkingInBar] = useState<number | null>(null);
   const sentInitialRef = useRef(false);
-  const lastLoopSeekAtRef = useRef(0);
 
   // Trimmer selection [barStart, barEnd) & zoom
   const [barStart, setBarStart] = useState(8);
@@ -218,7 +217,6 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
   const barStartRef = useRef(barStart);
   const barEndRef = useRef(barEnd);
   const syncFromPlayerRef = useRef(syncFromPlayer);
-  const loopRegionRef = useRef(loopRegion);
   const markingInBarRef = useRef<number | null>(markingInBar);
   useEffect(() => {
     timelineRef.current = timeline;
@@ -230,9 +228,6 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
   useEffect(() => {
     syncFromPlayerRef.current = syncFromPlayer;
   }, [syncFromPlayer]);
-  useEffect(() => {
-    loopRegionRef.current = loopRegion;
-  }, [loopRegion]);
   useEffect(() => {
     markingInBarRef.current = markingInBar;
   }, [markingInBar]);
@@ -303,7 +298,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     }
   }, []);
 
-  // Listen to Web mai Chart X iframe messages (bidirectional sync: player -> timeline + loop)
+  // Listen to KuruMai iframe messages (bidirectional sync: player -> timeline)
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
@@ -353,23 +348,6 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
             const nextStart = Math.max(0, Math.min(total - span, bIdx));
             setBarStart(nextStart);
             setBarEnd(nextStart + span);
-          }
-        }
-
-        // Optional Loop Selection during playback
-        if (msg.playing && loopRegionRef.current && !msg.scrubbed && !dragRef.current) {
-          const bS = Math.max(0, Math.min(tl.bars.length - 1, barStartRef.current));
-          const bE = Math.max(bS + 1, Math.min(tl.bars.length, barEndRef.current));
-          const endSec = tl.bars[bE - 1].end_sec;
-          const now = Date.now();
-          if (rawTime >= endSec - 0.04 && rawTime <= endSec + 1.5 && now - lastLoopSeekAtRef.current > 450) {
-            lastLoopSeekAtRef.current = now;
-            const prevBar = bS > 0 ? tl.bars[bS - 1] : tl.bars[bS];
-            const loopStart = bS > 0 ? prevBar.start_sec : Math.max(0, prevBar.start_sec - 0.8);
-            iframeRef.current?.contentWindow?.postMessage(
-              { type: "mpr-seek", timeSec: loopStart, autoplay: true },
-              window.location.origin,
-            );
           }
         }
       } else if (msg.type === "mpr-chart-error" && typeof msg.message === "string") {
@@ -549,6 +527,21 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     },
     [playerReady],
   );
+
+  // Sync Loop toggle & region bounds directly to KuruMai's native WebAudio loop + SeekBar band
+  useEffect(() => {
+    if (!playerReady || !chartLoaded) return;
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    if (loopRegion && selectionTiming.endSec > selectionLeadInSec) {
+      win.postMessage(
+        { type: "mpr-set-loop", startSec: selectionLeadInSec, endSec: selectionTiming.endSec },
+        window.location.origin,
+      );
+    } else {
+      win.postMessage({ type: "mpr-set-loop", startSec: null, endSec: null }, window.location.origin);
+    }
+  }, [playerReady, chartLoaded, loopRegion, selectionLeadInSec, selectionTiming.endSec]);
 
   // Switch difficulty slot
   async function handleSlotChange(nextSlot: number) {
@@ -1239,7 +1232,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
 
       {/* Main Split Workspace */}
       <div className={styles.workspace}>
-        {/* Left: Live Web mai Chart X Player */}
+        {/* Left: Live KuruMai Player */}
         <section className={styles.playerPanel} aria-label="Live chart player">
           <div className={styles.playerBanner}>
             <span className={styles.playerStatus} data-preview={Boolean(activeProposal)}>
@@ -1296,11 +1289,12 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
           <div className={styles.iframeShell}>
             <iframe
               ref={iframeRef}
-              src="/player/_play/index.html?embed=1"
+              src="/kurumai/embed.html?mode=player&lang=en&playable=on&controlsStyle=docked&controlsLayout=center"
               className={styles.iframe}
-              title="Web mai Chart X region preview"
+              title="KuruMai region preview"
+              allow="autoplay; fullscreen"
             />
-            {!chartLoaded && <div className={styles.iframeLoading}>Loading Web mai Chart X…</div>}
+            {!chartLoaded && <div className={styles.iframeLoading}>Loading KuruMai…</div>}
           </div>
         </section>
 

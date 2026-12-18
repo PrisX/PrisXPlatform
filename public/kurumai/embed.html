@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>KuruMai Embed</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0d0d0c;
+      }
+      kuru-mai {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        aspect-ratio: auto !important;
+        min-height: 0 !important;
+        --mc-height: 100%;
+        --mc-radius: 0px;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import './mai-chart.js';
+
+      await customElements.whenDefined('kuru-mai');
+
+      const params = new URLSearchParams(window.location.search);
+      const mode = params.get('mode') === 'editor' ? 'editor' : 'player';
+      const lang = params.get('lang') || 'en';
+      const playable = params.get('playable') === 'off' ? 'off' : 'on';
+      const controls = params.get('controls') || 'auto';
+      const controlsStyle = params.get('controlsStyle') === 'overlay' ? 'overlay' : 'docked';
+      const controlsLayout = params.get('controlsLayout') === 'compact' ? 'compact' : 'center';
+      const diffPicker = params.get('difficultyPicker') === 'tabs' ? 'tabs' : 'dropdown';
+      const timeline = params.get('timeline');
+      const glass = params.get('glass') === '1';
+
+      const km = document.createElement('kuru-mai');
+      km.setAttribute('mode', mode);
+      km.setAttribute('lang', lang);
+      km.setAttribute('assets', '/kurumai/');
+      km.setAttribute('playable', playable);
+      km.setAttribute('controls', controls);
+      km.setAttribute('controls-style', controlsStyle);
+      km.setAttribute('controls-layout', controlsLayout);
+      km.setAttribute('difficulty-picker', diffPicker);
+      km.setAttribute('tour', 'off');
+      km.setAttribute('nodrop', '');
+      if (timeline === 'horizontal' || timeline === 'vertical') {
+        km.setAttribute('timeline', timeline);
+      }
+      if (glass) {
+        km.setAttribute('glass', '');
+      }
+      document.body.appendChild(km);
+
+      const post = (payload) => {
+        try {
+          window.parent?.postMessage(payload, window.location.origin);
+        } catch {
+          // ignore cross-frame teardown
+        }
+      };
+
+      let hasChart = false;
+      let suppressScrubReport = false;
+      let suppressEditorChange = false;
+      let editorChangeTimer = null;
+
+      const firstSec = () => Number(km.player?.data?.first) || 0;
+      const toAudioSec = (chartSec) => Math.max(0, (Number(chartSec) || 0) + firstSec());
+      const toChartSec = (audioSec) => (Number(audioSec) || 0) - firstSec();
+
+      const reportPlayback = (scrubbed = false) => {
+        if (!hasChart) return;
+        const audioSec = toAudioSec(km.currentTime);
+        post({
+          type: 'mpr-playback',
+          playing: !km.paused,
+          currentTime: audioSec,
+          time: audioSec,
+          scrubbed,
+        });
+      };
+
+      // User scrubs SeekBar / uses arrow skip keys -> report immediate scrub
+      km.player.addEventListener('seek', () => {
+        if (suppressScrubReport) return;
+        reportPlayback(true);
+      });
+
+      km.player.addEventListener('play', () => reportPlayback(false));
+      km.player.addEventListener('pause', () => reportPlayback(false));
+      km.player.addEventListener('ended', () => reportPlayback(false));
+
+      // Live editor chart changes -> sync snippet back to RLHF Arena
+      km.player.addEventListener('change', (ev) => {
+        const what = ev?.detail?.what;
+        if (mode === 'editor' && what === 'chart' && !suppressEditorChange && hasChart) {
+          if (editorChangeTimer) window.clearTimeout(editorChangeTimer);
+          editorChangeTimer = window.setTimeout(() => {
+            editorChangeTimer = null;
+            post({
+              type: 'mpr-editor-changed',
+              snippet: km.chart || '',
+              maidata: km.getMaidata() || '',
+            });
+          }, 80);
+        }
+      });
+
+      km.addEventListener('error', (ev) => {
+        const err = ev?.detail?.error;
+        const message =
+          err instanceof Error ? err.message : typeof err === 'string' ? err : 'Could not load chart.';
+        post({
+          type: mode === 'editor' ? 'mpr-editor-error' : 'mpr-chart-error',
+          message,
+        });
+      });
+
+      const playbackTimer = window.setInterval(() => {
+        if (!hasChart) return;
+        reportPlayback(false);
+      }, 80);
+
+      const loadChartPayload = async (msg, isEditor) => {
+        if (!msg || typeof msg.maidata !== 'string') return;
+        const audioBlob = msg.audioBuffer
+          ? new Blob([msg.audioBuffer], { type: msg.audioMime || 'audio/mpeg' })
+          : undefined;
+        const bgBlob = msg.bgBuffer
+          ? new Blob([msg.bgBuffer], { type: msg.bgMime || 'image/png' })
+          : undefined;
+        const videoBlob = msg.videoBuffer
+          ? new Blob([msg.videoBuffer], { type: msg.videoMime || 'video/mp4' })
+          : undefined;
+
+        suppressScrubReport = true;
+        suppressEditorChange = true;
+        try {
+          await km.load({
+            maidata: msg.maidata,
+            audio: audioBlob,
+            background: bgBlob,
+            video: videoBlob,
+            difficulty: Number(msg.preferredDifficulty) || undefined,
+          });
+          hasChart = true;
+          if (typeof msg.seekToSec === 'number' && Number.isFinite(msg.seekToSec)) {
+            km.currentTime = toChartSec(msg.seekToSec);
+          }
+        } finally {
+          suppressScrubReport = false;
+          suppressEditorChange = false;
+        }
+
+        if (msg.autoplay) {
+          void km.play().catch(() => {});
+        }
+
+        if (isEditor) {
+          post({
+            type: 'mpr-editor-loaded',
+            difficulty: km.difficulty,
+            difficulties: km.difficulties,
+          });
+        } else {
+          post({
+            type: 'mpr-chart-loaded',
+            difficulty: km.difficulty,
+            difficulties: km.difficulties,
+          });
+        }
+        reportPlayback(false);
+      };
+
+      const updateMaidataPayload = (msg) => {
+        if (!msg || typeof msg.maidata !== 'string') return;
+        suppressScrubReport = true;
+        suppressEditorChange = true;
+        try {
+          km.pause();
+          km.setMaidata(msg.maidata);
+          const pref = Number(msg.preferredDifficulty);
+          if (pref > 0 && km.difficulties.some((d) => d.index === pref)) {
+            km.difficulty = pref;
+          }
+          if (typeof msg.seekToSec === 'number' && Number.isFinite(msg.seekToSec)) {
+            km.currentTime = toChartSec(msg.seekToSec);
+          } else {
+            km.currentTime = km.startTime;
+          }
+          hasChart = true;
+        } finally {
+          suppressScrubReport = false;
+          suppressEditorChange = false;
+        }
+        if (msg.autoplay) {
+          void km.play().catch(() => {});
+        }
+        post({ type: 'mpr-maidata-updated', difficulty: km.difficulty });
+        reportPlayback(false);
+      };
+
+      window.addEventListener('message', async (event) => {
+        if (event.origin !== window.location.origin) return;
+        const msg = event.data;
+        if (!msg || typeof msg !== 'object') return;
+
+        try {
+          if (msg.type === 'mpr-load-chart') {
+            await loadChartPayload(msg, false);
+          } else if (msg.type === 'mpr-editor-load') {
+            await loadChartPayload(msg, true);
+          } else if (msg.type === 'mpr-update-maidata') {
+            updateMaidataPayload(msg);
+          } else if (msg.type === 'mpr-editor-set-snippet' && typeof msg.snippet === 'string') {
+            suppressEditorChange = true;
+            try {
+              km.chart = msg.snippet;
+            } finally {
+              suppressEditorChange = false;
+            }
+          } else if (msg.type === 'mpr-set-media') {
+            if ('bgBuffer' in msg) {
+              const bgBlob = msg.bgBuffer
+                ? new Blob([msg.bgBuffer], { type: msg.bgMime || 'image/png' })
+                : null;
+              await km.player.setBackground(bgBlob);
+            }
+            if ('videoBuffer' in msg) {
+              const vidBlob = msg.videoBuffer
+                ? new Blob([msg.videoBuffer], { type: msg.videoMime || 'video/mp4' })
+                : null;
+              km.player.setVideo(vidBlob);
+            }
+          } else if (msg.type === 'mpr-seek') {
+            suppressScrubReport = true;
+            try {
+              km.currentTime = toChartSec(msg.timeSec);
+            } finally {
+              suppressScrubReport = false;
+            }
+            if (msg.autoplay === true) {
+              void km.play().catch(() => {});
+            } else if (msg.autoplay === false) {
+              km.pause();
+            }
+            reportPlayback(false);
+          } else if (msg.type === 'mpr-set-loop') {
+            if (typeof msg.startSec === 'number' && typeof msg.endSec === 'number' && msg.endSec > msg.startSec) {
+              km.setLoop(toChartSec(msg.startSec), toChartSec(msg.endSec));
+            } else {
+              km.setLoop(null, null);
+            }
+          } else if (msg.type === 'mpr-play') {
+            void km.play().catch(() => {});
+          } else if (msg.type === 'mpr-pause' || msg.type === 'mpr-editor-pause') {
+            km.pause();
+          } else if (msg.type === 'mpr-restart') {
+            suppressScrubReport = true;
+            try {
+              km.stop();
+            } finally {
+              suppressScrubReport = false;
+            }
+            if (msg.autoplay) void km.play().catch(() => {});
+          }
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'KuruMai embed error.';
+          post({
+            type: mode === 'editor' ? 'mpr-editor-error' : 'mpr-chart-error',
+            message,
+          });
+        }
+      });
+
+      window.addEventListener('beforeunload', () => {
+        window.clearInterval(playbackTimer);
+        if (editorChangeTimer) window.clearTimeout(editorChangeTimer);
+        km.pause();
+      });
+
+      if (mode === 'editor') {
+        post({ type: 'mpr-editor-ready' });
+      } else {
+        post({ type: 'mpr-player-ready' });
+      }
+    </script>
+  </body>
+</html>

@@ -42,7 +42,7 @@ export function normalizeSimaiSnippet(snippet: string): string {
     .replace(/E$/i, "");
 }
 
-/** Ensures a snippet ends cleanly with `,E` for Web mai Chart X and Origin parsing. */
+/** Ensures a snippet ends cleanly with `,E` for KuruMai and Origin parsing. */
 export function ensureSimaiTerminator(snippet: string): string {
   const trimmed = snippet.trim();
   if (!trimmed) return "";

@@ -73,7 +73,7 @@ export function RlhfArena({
   const audioBufRef = useRef<{ clipId: string; buffer: ArrayBuffer; mime: string } | null>(null);
   const [audioReadyClipId, setAudioReadyClipId] = useState<string | null>(null);
 
-  // Embedded Web mai Chart X visual editor state
+  // Embedded KuruMai visual editor state
   const [editorSurface, setEditorSurface] = useState<EditorSurface>("visual");
   const [visualReady, setVisualReady] = useState(false);
   const [visualLoaded, setVisualLoaded] = useState(false);
@@ -102,7 +102,7 @@ export function RlhfArena({
     activeSideRef.current = activeSide;
   }, [activeSide]);
 
-  // Listen to Web mai Chart X preview & visual editor iframe messages.
+  // Listen to KuruMai preview & visual editor iframe messages.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
@@ -256,7 +256,7 @@ export function RlhfArena({
     [assignment, editedSnippet],
   );
 
-  // Sync clip audio + active draft snippet into embedded Web mai Chart X visual editor when active.
+  // Sync clip audio + active draft snippet into embedded KuruMai visual editor when active.
   useEffect(() => {
     if (!assignment || editMode === "none" || editorSurface !== "visual") return;
     if (!visualReady || audioReadyClipId !== assignment.clip.id) return;
@@ -733,7 +733,7 @@ export function RlhfArena({
       ) : (
         clip && (
           <div className={styles.arena}>
-            {/* -------------------------------------------------- Left: Web mai Chart X Player */}
+            {/* -------------------------------------------------- Left: KuruMai Player */}
             <section className={styles.playerPanel} aria-label="Chart comparison player">
               <div className={styles.clipHead}>
                 <div>
@@ -811,8 +811,8 @@ export function RlhfArena({
               <div className={styles.stage}>
                 <iframe
                   ref={iframeRef}
-                  src="/player/_play/index.html?embed=1"
-                  title="RLHF Blind Chart Preview"
+                  src="/kurumai/embed.html?mode=player&lang=en&playable=on&controlsStyle=docked&controlsLayout=center"
+                  title="KuruMai Blind Chart Preview"
                   className={styles.frame}
                   allow="autoplay; fullscreen"
                 />
@@ -972,8 +972,8 @@ export function RlhfArena({
                     {editorSurface === "visual" ? (
                       <div className={styles.visualNoteHint}>
                         <p className={`${c.small} ${c.muted}`}>
-                          Web mai Chart X visual timeline is open below — click to place/edit Tap, Hold, Slide, or Touch
-                          notes (or switch to syntax-highlighted simai inside it). Edits sync automatically.
+                          KuruMai visual timeline &amp; ring editor is open below — use W / E / R / T / Y to place Tap,
+                          Hold, Slide, or Touch notes directly on the ring or timeline. Edits sync automatically.
                         </p>
                         <div className={styles.editorActions}>
                           <button
@@ -1087,14 +1087,14 @@ export function RlhfArena({
               <section
                 ref={visualStudioRef}
                 className={styles.visualStudio}
-                aria-label="Web mai Chart X Visual Editor"
+                aria-label="KuruMai Visual Editor"
               >
                 <div className={styles.visualHead}>
                   <div>
                     <h3 className={styles.blockTitle}>
                       Visual Chart Editor{" "}
                       <span className={c.faint} style={{ fontWeight: 400 }}>
-                        · Web mai Chart X
+                        · KuruMai
                       </span>
                     </h3>
                     <p className={`${c.small} ${c.faint}`}>
@@ -1139,16 +1139,16 @@ export function RlhfArena({
                       {visualError ? (
                         <p className={c.error}>{visualError}</p>
                       ) : (
-                        <p className={`${c.small} ${c.muted}`}>Loading Web mai Chart X visual editor…</p>
+                        <p className={`${c.small} ${c.muted}`}>Loading KuruMai visual editor…</p>
                       )}
                     </div>
                   )}
                   <iframe
                     ref={visualIframeRef}
-                    src="/player/editor.html?embed=1&mode=visual"
-                    title="Web mai Chart X Visual Editor"
+                    src="/kurumai/embed.html?mode=editor&lang=en&controlsStyle=docked"
+                    title="KuruMai Visual Editor"
                     className={styles.visualIframe}
-                    allow="fullscreen"
+                    allow="autoplay; fullscreen"
                   />
                 </div>
               </section>

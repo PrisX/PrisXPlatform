@@ -18,6 +18,20 @@ export type NewsEntry = {
 
 export const NEWS_ENTRIES: readonly NewsEntry[] = [
   {
+    id: "kurumai-player-and-region-studio",
+    date: "2026-12-18",
+    category: "Platform",
+    title: "KuruMai Engine & Interactive Region Studio (Beta)",
+    summary:
+      "PrisX Platform now runs on KuruMai — our own WebGPU/WebGL2 maimai DX chart player, playable simulator, and osu!lazer-style visual editor — powering chart previews, RLHF Arena editing, and the new Sonata 4.1 Region Studio.",
+    highlights: [
+      "Full replacement of the legacy embedded player across Chart Previews, RLHF Arena (player + visual editor), and Region Studio with KuruMai (WebGPU → WebGL2 → Canvas 2D).",
+      "Interactive manual gameplay mode with DX scoring, cover art & PV video packaging inside result.zip, and native sample-accurate WebAudio region looping.",
+      "Region Studio (Beta) lets you scrub directly in KuruMai, frame 1–12 bars, and generate 3 Sonata 4.1 rewrite proposals with HandSim 3.0 stitch auditing in ~3 seconds.",
+    ],
+    cta: { label: "Open Charts", href: "/charts" },
+  },
+  {
     id: "sonata-4-1-sft-rlhf",
     date: "2026-12-17",
     category: "Release",
@@ -49,7 +63,7 @@ export const NEWS_ENTRIES: readonly NewsEntry[] = [
     id: "aria-4-1-acoustics",
     date: "2026-12-03",
     category: "Platform",
-    title: "Aria 4.1 Acoustic Prior & In-Browser Web mai Chart X Preview",
+    title: "Aria 4.1 Acoustic Prior & In-Browser Chart Preview",
     summary:
       "Every Sonata 4.1 job is conditioned on Aria 4.1's 200 Hz transient features, Mel-Band-RoFormer vocal separation, CQT-HPSS harmonic-percussive tracks, and MuQ semantic embeddings, and can be previewed right in the browser.",
     highlights: [
