@@ -23,8 +23,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!Number.isInteger(barStart) || !Number.isInteger(barEnd) || barStart < 0 || barEnd <= barStart) {
       throw new ApiError("invalid_request_error", "bar_start and bar_end must form a valid bar range.");
     }
-    if (barEnd - barStart > 12) {
-      throw new ApiError("invalid_request_error", "Select at most 12 bars per rewrite (V1 limit).");
+    if (barEnd - barStart > 512) {
+      throw new ApiError("invalid_request_error", "Selected bar range is out of bounds.");
     }
 
     const payload: OriginRewriteRegionPayload = {

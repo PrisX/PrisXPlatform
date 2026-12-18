@@ -97,7 +97,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
   // Unified region targeting (driven directly by KuruMai box-select, Mark In/Out, or Playhead!)
   const [boxRange, setBoxRange] = useState<{ start: number; end: number; count: number } | null>(null);
   const [markedRange, setMarkedRange] = useState<{ start: number; end: number; settingEnd: boolean } | null>(null);
-  const [playheadSpan, setPlayheadSpan] = useState<4 | 8>(4);
+  const [playheadSpan, setPlayheadSpan] = useState<4 | 8 | 16 | 32 | "all">(8);
   const [loopRegion, setLoopRegion] = useState(false);
 
   // AI Command Dock controls
@@ -209,7 +209,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         const b0 = barIndexAtTime(tl, msg.startSec);
         const endSec = typeof msg.endSec === "number" ? msg.endSec : msg.startSec;
         const b1Raw = barIndexAtTime(tl, Math.max(msg.startSec, endSec - 0.02)) + 1;
-        const b1 = Math.max(b0 + 1, Math.min(tl.total_bars, Math.min(b0 + 12, b1Raw)));
+        const b1 = Math.max(b0 + 1, Math.min(tl.total_bars, b1Raw));
         setBoxRange({ start: b0, end: b1, count: Number(msg.count) || 0 });
         setMarkedRange(null);
       } else if (msg.type === "mpr-playback") {
@@ -225,7 +225,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         const tl = timelineRef.current;
         if (mr?.settingEnd && tl && tl.bars.length) {
           const curBar = barIndexAtTime(tl, t);
-          const nextEnd = Math.max(mr.start + 1, Math.min(tl.total_bars, Math.min(mr.start + 12, curBar + 1)));
+          const nextEnd = Math.max(mr.start + 1, Math.min(tl.total_bars, curBar + 1));
           if (nextEnd !== mr.end) {
             setMarkedRange({ start: mr.start, end: nextEnd, settingEnd: true });
           }
@@ -311,6 +311,9 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     if (markedRange) {
       return { mode: "marked", start: markedRange.start, end: markedRange.end, selectedNotes: 0 };
     }
+    if (playheadSpan === "all") {
+      return { mode: "playhead", start: 0, end: totalBars, selectedNotes: 0 };
+    }
     const span = Math.min(playheadSpan, totalBars);
     const start = Math.max(0, Math.min(totalBars - span, Math.floor(playheadBar / 4) * 4));
     return { mode: "playhead", start, end: Math.min(totalBars, start + span), selectedNotes: 0 };
@@ -382,8 +385,8 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
   function handleMarkEnd() {
     if (!timeline) return;
     const endB = Math.max(1, Math.min(totalBars, playheadBar + 1));
-    const startB = markedRange ? markedRange.start : Math.max(0, endB - 4);
-    const clampedStart = endB <= startB ? Math.max(0, endB - 4) : Math.max(startB, endB - 12);
+    const startB = markedRange ? markedRange.start : Math.max(0, endB - 8);
+    const clampedStart = endB <= startB ? Math.max(0, endB - 4) : startB;
     setBoxRange(null);
     setMarkedRange({ start: clampedStart, end: endB, settingEnd: false });
   }
@@ -731,15 +734,15 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
           <div className={styles.dockControls}>
             {activeRegion.mode === "playhead" && (
               <div className={styles.spanSeg} role="group" aria-label="Default bar span">
-                {([4, 8] as const).map((n) => (
+                {([4, 8, 16, 32, "all"] as const).map((n) => (
                   <button
-                    key={n}
+                    key={String(n)}
                     type="button"
                     className={styles.spanBtn}
                     data-active={playheadSpan === n}
                     onClick={() => setPlayheadSpan(n)}
                   >
-                    {n}b
+                    {n === "all" ? "All" : `${n}b`}
                   </button>
                 ))}
               </div>

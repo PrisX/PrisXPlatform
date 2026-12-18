@@ -253,7 +253,7 @@ export async function originRewriteRegion(
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     },
-    125_000,
+    185_000,
   );
   if (!response.ok) {
     const text = await response.text().catch(() => "");
