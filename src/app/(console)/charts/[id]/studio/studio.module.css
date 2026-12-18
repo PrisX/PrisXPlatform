@@ -1,4 +1,4 @@
-/* Hallmark · component: RegionStudio + FilmstripTrimmer · genre: editorial · theme: PrisX ink-and-paper
+/* Hallmark · component: RegionStudio (KuruMai Editor + Cursor-style AI Command Dock) · theme: PrisX ink-and-paper
  * states: default · hover · focus · active · disabled · loading · error · success
  * pre-emit critique: P5 H5 E5 S5 R5 V5
  */
@@ -6,7 +6,7 @@
 .wrap {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -17,13 +17,13 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px 24px;
+  gap: 12px 24px;
 }
 
 .topLeft {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -46,12 +46,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px 12px;
+  gap: 6px 12px;
   min-width: 0;
 }
 
 .songTitle {
-  font-size: clamp(1.45rem, 1.15rem + 1.1vw, 2rem);
+  font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.85rem);
   line-height: 1.12;
   margin: 0;
   color: var(--fg);
@@ -63,7 +63,6 @@
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.75rem;
   color: var(--fg-3);
-  letter-spacing: 0.02em;
 }
 
 .topActions {
@@ -73,95 +72,8 @@
   gap: 8px;
 }
 
-.slotBar {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  background: var(--bg-1);
-}
-
-.slotBtn {
-  border: 0;
-  background: transparent;
-  color: var(--fg-2);
-  font: inherit;
-  font-size: 0.8125rem;
-  padding: 5px 11px;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
-}
-
-.slotBtn:hover {
-  color: var(--fg);
-}
-
-.slotBtn[data-active="true"] {
-  background: var(--fg);
-  color: var(--bg);
-  font-weight: 500;
-}
-
 .hiddenInput {
   display: none;
-}
-
-/* ------------------------------------------------------------------ IG-Style Filmstrip Trimmer */
-
-.trimmerPanel {
-  background: var(--bg-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 16px 18px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.trimmerHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-}
-
-.trimmerReadout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 14px;
-  min-width: 0;
-}
-
-.rangePrimary {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--fg);
-  letter-spacing: -0.015em;
-}
-
-.rangeSecondary {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.8125rem;
-  color: var(--fg-2);
-}
-
-.rangeStat {
-  font-size: 0.8125rem;
-  color: var(--fg-3);
-}
-
-.trimmerTools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
 }
 
 .toolBtn {
@@ -200,383 +112,41 @@
 }
 
 .toolBtn[data-active="true"] {
-  color: var(--fg);
-  border-color: var(--line-3);
-  background: var(--bg-2);
-}
-
-.zoomSeg {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--line-2);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.zoomBtn {
-  border: 0;
-  background: transparent;
-  color: var(--fg-3);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.75rem;
-  height: 28px;
-  padding: 0 9px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
-}
-
-.zoomBtn:hover {
-  color: var(--fg);
-}
-
-.zoomBtn[data-active="true"] {
-  background: var(--bg-2);
-  color: var(--fg);
-}
-
-/* Scrollable filmstrip host */
-.scrollShell {
-  position: relative;
-  overflow-x: auto;
-  overflow-y: hidden;
-  border-radius: 10px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  padding: 0 22px 10px;
-  scrollbar-width: thin;
-}
-
-.trackCanvas {
-  position: relative;
-  user-select: none;
-  touch-action: pan-x;
-}
-
-/* Top IG-style tick ruler */
-.ruler {
-  position: relative;
-  height: 26px;
-  cursor: ew-resize;
-  touch-action: none;
-}
-
-.rulerTick {
-  position: absolute;
-  bottom: 0;
-  width: 1px;
-  height: 6px;
-  background: var(--line-2);
-  pointer-events: none;
-}
-
-.rulerTick[data-major="true"] {
-  height: 10px;
-  background: var(--line-3);
-}
-
-.rulerLabel {
-  position: absolute;
-  top: 4px;
-  transform: translateX(-50%);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.6875rem;
-  color: var(--fg-3);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-/* Main filmstrip clip body */
-.stripFrame {
-  position: relative;
-  height: 76px;
-  border-radius: 9px;
-  overflow: visible;
-  margin-top: 4px;
-}
-
-.stripClip {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 9px;
-  overflow: hidden;
-  background: var(--bg-2);
-  cursor: pointer;
-}
-
-/* Filmstrip visual layers: video frames > cover art > clean monochrome density waveform */
-.videoFrames {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.videoFrameImg {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.coverStrip {
-  position: absolute;
-  inset: 0;
-  background-repeat: repeat-x;
-  background-size: auto 100%;
-  background-position: left center;
-  pointer-events: none;
-}
-
-.coverStripScrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--bg) 16%, transparent) 0%,
-    color-mix(in srgb, var(--bg) 56%, transparent) 100%
-  );
-  pointer-events: none;
-}
-
-/* Monochrome density waveform silhouette */
-.waveLayer {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  gap: 1px;
-  padding: 12px 2px 0;
-  pointer-events: none;
-}
-
-.waveLayer[data-has-media="true"] {
-  padding-top: 32px;
-}
-
-.waveBar {
-  flex: 1 1 0;
-  min-width: 1px;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 2px;
-}
-
-.waveStem {
-  width: 72%;
-  max-width: 5px;
-  border-radius: 2px 2px 0 0;
-  background: color-mix(in srgb, var(--fg) 58%, transparent);
-}
-
-.waveLayer[data-has-media="true"] .waveStem {
-  background: color-mix(in srgb, var(--fg) 78%, transparent);
-}
-
-.waveSlideDot {
-  width: 3px;
-  height: 3px;
-  border-radius: 999px;
+  color: var(--bg);
   background: var(--fg);
-  opacity: 0.85;
-  flex-shrink: 0;
-}
-
-/* Unselected matte curtains (outside the trimmer bracket) */
-.curtainLeft,
-.curtainRight {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: color-mix(in srgb, var(--bg) 74%, transparent);
-  pointer-events: none;
-  z-index: 2;
-}
-
-.curtainLeft {
-  left: 0;
-}
-
-.curtainRight {
-  right: 0;
-}
-
-/* IG-style tactile trimmer bracket (PrisX parchment ink-and-paper palette) */
-.bracket {
-  position: absolute;
-  top: -2px;
-  bottom: -2px;
-  z-index: 4;
-  border-top: 3px solid var(--fg);
-  border-bottom: 3px solid var(--fg);
-  cursor: grab;
-  touch-action: none;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 55%, transparent);
-  transition: box-shadow 140ms var(--ease-out);
-}
-
-.bracket:active,
-.bracket[data-dragging="true"] {
-  cursor: grabbing;
-}
-
-.bracketInner {
-  position: absolute;
-  inset: 0;
-}
-
-.handleLeft,
-.handleRight {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 15px;
-  background: var(--fg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: ew-resize;
-  touch-action: none;
-  z-index: 5;
-  transition: background-color 140ms var(--ease-out);
-}
-
-.handleLeft {
-  left: -15px;
-  border-radius: 9px 0 0 9px;
-}
-
-.handleRight {
-  right: -15px;
-  border-radius: 0 9px 9px 0;
-}
-
-/* Wider invisible hit target so handles are effortless to grab */
-.handleLeft::before,
-.handleRight::before {
-  content: "";
-  position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 28px;
-}
-
-.handleLeft::before {
-  left: -8px;
-}
-
-.handleRight::before {
-  right: -8px;
-}
-
-.handleLeft:hover,
-.handleRight:hover {
-  background: color-mix(in srgb, var(--fg) 88%, white);
-}
-
-.handleGrip {
-  width: 2.5px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--bg);
-  pointer-events: none;
-}
-
-/* Crisp vertical playhead needle spanning ruler + strip */
-.playheadLine {
-  position: absolute;
-  top: 2px;
-  bottom: -4px;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--fg);
-  z-index: 6;
-  pointer-events: none;
-}
-
-.playheadCap {
-  position: absolute;
-  top: -2px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--fg);
-  border: 1.5px solid var(--bg);
-}
-
-.dragHint {
-  font-size: 0.75rem;
-  color: var(--fg-3);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-/* ------------------------------------------------------------------ Split Workspace */
-
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: 20px;
-  align-items: start;
-}
-
-@media (max-width: 1060px) {
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.playerPanel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--bg-1);
-  min-width: 0;
-}
-
-.playerBanner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 30px;
-}
-
-.playerStatus {
-  font-size: 0.875rem;
-  color: var(--fg-2);
-}
-
-.playerStatus[data-preview="true"] {
-  color: var(--fg);
+  border-color: var(--fg);
   font-weight: 500;
 }
 
-.iframeShell {
+/* ------------------------------------------------------------------ Full KuruMai Editor Stage */
+
+.editorShell {
   position: relative;
   width: 100%;
-  aspect-ratio: 1 / 1.12;
-  min-height: 500px;
-  max-height: 680px;
-  border-radius: 10px;
+  height: clamp(560px, 72vh, 820px);
+  border-radius: var(--radius);
   overflow: hidden;
   border: 1px solid var(--line);
   background: var(--bg);
+}
+
+.previewBanner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-3);
+  background: color-mix(in srgb, var(--bg-1) 92%, transparent);
+  backdrop-filter: blur(10px);
+  font-size: 0.8125rem;
+  color: var(--fg);
+  white-space: nowrap;
 }
 
 .iframe {
@@ -592,78 +162,163 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
   color: var(--fg-2);
   font-size: 0.875rem;
 }
 
-/* ------------------------------------------------------------------ Rewrite Controls */
+/* ------------------------------------------------------------------ Cursor-Style AI Command Dock */
 
-.rewritePanel {
+.commandDock {
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 20px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--bg-1);
+  gap: 12px;
   min-width: 0;
 }
 
-.panelHeading {
+.dockHead {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 16px;
 }
 
-.panelHeading h2 {
-  font-size: 1.0625rem;
+.targetInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.sourcePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+
+.sourcePill[data-locked="true"] {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+
+.rangeLabel {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--fg);
-  margin: 0;
 }
 
-.promptBox {
-  width: 100%;
-  min-height: 78px;
-  resize: vertical;
-  padding: 12px 14px;
+.rangeDetail {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.8125rem;
+  color: var(--fg-3);
+}
+
+.dockControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.spanSeg {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.spanBtn {
+  border: 0;
+  background: transparent;
+  color: var(--fg-3);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.75rem;
+  height: 28px;
+  padding: 0 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.spanBtn:hover {
+  color: var(--fg);
+}
+
+.spanBtn[data-active="true"] {
+  background: var(--bg-2);
+  color: var(--fg);
+}
+
+/* Main single-line prompt bar */
+.promptRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.promptInput {
+  flex: 1 1 280px;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
   border-radius: 10px;
   border: 1px solid var(--line-2);
   background: var(--bg);
   color: var(--fg);
   font: inherit;
   font-size: 0.9375rem;
-  line-height: 1.5;
   transition: border-color 160ms var(--ease-out);
 }
 
-.promptBox::placeholder {
+.promptInput::placeholder {
   color: var(--fg-3);
 }
 
-.promptBox:focus {
+.promptInput:focus {
   outline: none;
   border-color: var(--line-3);
 }
 
-.presets {
+.promptActions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.presetsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
 .presetChip {
-  height: 32px;
-  padding: 0 13px;
-  border: 1px solid var(--line-2);
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--bg);
-  color: var(--fg-2);
+  color: var(--fg-3);
   font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: 0.78rem;
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -681,133 +336,26 @@
   background: var(--fg);
   border-color: var(--fg);
   color: var(--bg);
-}
-
-.switchRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  width: 100%;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
-  color: var(--fg);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
-}
-
-.switchRow:hover {
-  border-color: var(--line-3);
-}
-
-.switchRow[data-on="true"] {
-  border-color: var(--line-3);
-  background: var(--bg-2);
-}
-
-.switchText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.switchTitle {
-  font-size: 0.875rem;
   font-weight: 500;
-  color: var(--fg);
 }
 
-.switchSub {
-  font-size: 0.78rem;
-  color: var(--fg-3);
-  line-height: 1.35;
-}
-
-.switchTrack {
-  position: relative;
-  width: 38px;
-  height: 22px;
-  border-radius: 999px;
-  border: 1px solid var(--line-3);
-  background: var(--bg-1);
-  flex-shrink: 0;
-  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
-}
-
-.switchTrack[data-on="true"] {
-  background: var(--fg);
-  border-color: var(--fg);
-}
-
-.switchThumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  background: var(--fg-2);
-  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
-}
-
-.switchTrack[data-on="true"] .switchThumb {
-  transform: translateX(16px);
-  background: var(--bg);
-}
-
-.knobsToggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 160ms var(--ease-out);
-}
-
-.knobsToggle:hover {
-  border-color: var(--line-3);
-}
-
-.knobsToggleMeta {
-  font-size: 0.8125rem;
-  font-weight: 400;
-  color: var(--fg-3);
-}
-
+/* Collapsible tuning drawer */
 .sliderGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 12px;
-}
-
-@media (max-width: 560px) {
-  .sliderGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  padding-top: 4px;
 }
 
 .sliderItem {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 11px 13px;
+  gap: 7px;
+  padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--bg);
-  font-size: 0.8125rem;
+  font-size: 0.78rem;
   color: var(--fg-2);
 }
 
@@ -831,8 +379,8 @@
 .rangeInput::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   border-radius: 999px;
   background: var(--fg);
   border: 2px solid var(--bg);
@@ -840,21 +388,23 @@
 }
 
 .rangeInput::-moz-range-thumb {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   border-radius: 999px;
   background: var(--fg);
   border: 2px solid var(--bg);
   cursor: pointer;
 }
 
-.proposeBtn {
-  width: 100%;
-  justify-content: center;
-  height: 42px;
-}
+/* ------------------------------------------------------------------ Proposals Strip */
 
-/* ------------------------------------------------------------------ Proposals */
+.resultsWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
 
 .resultsMeta {
   display: flex;
@@ -862,66 +412,57 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
   font-size: 0.8125rem;
   color: var(--fg-2);
 }
 
-.tagRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.interpTag {
-  font-size: 0.75rem;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--bg-2);
-  border: 1px solid var(--line-2);
-  color: var(--fg-2);
-}
-
-.proposalList {
-  display: flex;
-  flex-direction: column;
+.proposalGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .proposalGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .proposalCard {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 10px;
-  padding: 14px 16px;
-  border-radius: 12px;
+  padding: 13px 15px;
+  border-radius: 11px;
   border: 1px solid var(--line);
   background: var(--bg);
   transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
 }
 
 .proposalCard[data-preview="true"] {
-  border-color: var(--line-3);
+  border-color: var(--fg);
   background: var(--bg-2);
 }
 
 .proposalHead {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
 
 .proposalTitle {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--fg);
 }
 
 .auditBadge {
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.75rem;
-  color: var(--fg-2);
+  font-size: 0.72rem;
+  color: var(--fg-3);
+  white-space: nowrap;
 }
 
 .auditBadge[data-warn="true"] {
@@ -931,31 +472,30 @@
 .metricRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: 4px 12px;
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.8125rem;
+  font-size: 0.78rem;
   color: var(--fg-2);
 }
 
 .deltaMuted {
   color: var(--fg-3);
-  margin-left: 3px;
+  margin-left: 2px;
 }
 
 .proposalActions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.saveNotice {
-  font-size: 0.875rem;
+.notice {
+  font-size: 0.8125rem;
   color: var(--fg-2);
 }
 
 .errBox {
-  padding: 11px 14px;
+  padding: 10px 14px;
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--coral) 45%, transparent);
   background: color-mix(in srgb, var(--coral) 10%, transparent);

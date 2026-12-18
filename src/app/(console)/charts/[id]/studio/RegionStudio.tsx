@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ui from "@/app/ui.module.css";
-import c from "@/components/console/console.module.css";
 import { DownloadButton } from "@/components/console/DownloadButton";
 import { ArrowLeft, CheckIcon, PlayIcon, UploadIcon } from "@/components/console/Icons";
 import { type ChartObject, errorMessage } from "@/components/console/types";
@@ -45,98 +44,9 @@ function fmtTime(sec: number): string {
   return `${m}:${rem < 10 ? "0" : ""}${rem.toFixed(1)}`;
 }
 
-function fmtTimeShort(sec: number): string {
-  const s = Math.max(0, Math.round(sec));
-  const m = Math.floor(s / 60);
-  const rem = s - m * 60;
-  return `${m}:${rem < 10 ? "0" : ""}${rem}`;
-}
-
 function fmtDelta(v: number): string {
   if (v === 0) return "";
   return v > 0 ? `+${v}` : `${v}`;
-}
-
-/** Extract evenly-spaced lightweight thumbnails from a PV video for the IG-style filmstrip. */
-async function extractVideoThumbnails(videoUrl: string, count = 14, signal?: AbortSignal): Promise<string[]> {
-  return new Promise((resolve) => {
-    const video = document.createElement("video");
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = "auto";
-    video.src = videoUrl;
-
-    const cleanup = () => {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-    };
-
-    const fail = () => {
-      cleanup();
-      resolve([]);
-    };
-
-    if (signal?.aborted) {
-      fail();
-      return;
-    }
-    signal?.addEventListener("abort", fail, { once: true });
-
-    video.onerror = fail;
-    video.onloadedmetadata = async () => {
-      const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
-      if (!dur || !video.videoWidth || !video.videoHeight) {
-        fail();
-        return;
-      }
-      const canvas = document.createElement("canvas");
-      const h = 84;
-      const w = Math.max(64, Math.min(180, Math.round((video.videoWidth / video.videoHeight) * h)));
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        fail();
-        return;
-      }
-
-      const frames: string[] = [];
-      for (let i = 0; i < count; i++) {
-        if (signal?.aborted) {
-          fail();
-          return;
-        }
-        const t = ((i + 0.5) / count) * dur;
-        const ok = await new Promise<boolean>((res) => {
-          const onSeeked = () => {
-            video.removeEventListener("error", onErr);
-            res(true);
-          };
-          const onErr = () => {
-            video.removeEventListener("seeked", onSeeked);
-            res(false);
-          };
-          video.addEventListener("seeked", onSeeked, { once: true });
-          video.addEventListener("error", onErr, { once: true });
-          try {
-            video.currentTime = Math.min(dur - 0.05, Math.max(0, t));
-          } catch {
-            res(false);
-          }
-        });
-        if (!ok) continue;
-        try {
-          ctx.drawImage(video, 0, 0, w, h);
-          frames.push(canvas.toDataURL("image/jpeg", 0.62));
-        } catch {
-          // skip tainted frame
-        }
-      }
-      cleanup();
-      resolve(frames);
-    };
-  });
 }
 
 type PresetItem = {
@@ -153,33 +63,16 @@ const PRESETS: PresetItem[] = [
   { label: "Dense taps, fewer slides", prompt: "More dense taps, fewer slides", density_bias: 0.7, slide_bias: -1.8, keep_slides: false },
   { label: "No slides", prompt: "No slides, dense tap streams", density_bias: 0.85, slide_bias: -3.6, keep_slides: false },
   { label: "More slides", prompt: "More flowing slides", density_bias: 0, slide_bias: 0.9, keep_slides: false },
-  { label: "Keep slides", prompt: "Keep slides, rewrite tap pattern", density_bias: 0.25, slide_bias: 0, keep_slides: true },
   { label: "Higher density", prompt: "Harder, denser phrasing", density_bias: 0.55, level_delta: 0.8, keep_slides: false },
   { label: "Lighter phrasing", prompt: "Lighter and sparser notes", density_bias: -0.55, level_delta: -0.6, keep_slides: false },
 ];
 
-const TAG_LABELS: Record<string, string> = {
-  "鎖定原滑星": "Slide-lock",
-  "極少／無滑星": "No slides",
-  "減少滑星": "Fewer slides",
-  "增加滑星": "More slides",
-  "密集 Tap": "Dense taps",
-  "降低密度": "Lighter density",
-  "拉高定數": "Higher level",
-  "減少 Touch": "Fewer touches",
-  "增加 Touch": "More touches",
-  "減少連打": "Less jacking",
-  "更高變化度": "Higher variety",
-};
-
-type DragMode = "move" | "trim-left" | "trim-right" | "scrub";
+type SelectionMode = "box" | "marked" | "playhead";
 
 export function RegionStudio({ chart }: { chart: ChartObject }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
-  const scrollShellRef = useRef<HTMLDivElement>(null);
-  const trackCanvasRef = useRef<HTMLDivElement>(null);
 
   const [slot, setSlot] = useState<number>(() => initialSlotFor(chart));
   const [zipData, setZipData] = useState<ExtractedChartZip | null>(null);
@@ -188,72 +81,37 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
   const [timeline, setTimeline] = useState<OriginChartTimeline | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Media for filmstrip backdrop + player
-  const [coverUrl, setCoverUrl] = useState<string | null>(null);
-  const [videoFrames, setVideoFrames] = useState<string[]>([]);
+  // Media overrides (cover art + PV video persisted into result.zip on Save)
+  const [hasCover, setHasCover] = useState(false);
+  const [hasVideo, setHasVideo] = useState(false);
   const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
-  const [hasVideo, setHasVideo] = useState(false);
   const [dirtyMaidata, setDirtyMaidata] = useState(false);
 
-  // Player bridge state
-  const [playerReady, setPlayerReady] = useState(false);
-  const [chartLoaded, setChartLoaded] = useState(false);
+  // KuruMai Editor bridge state
+  const [editorReady, setEditorReady] = useState(false);
+  const [editorLoaded, setEditorLoaded] = useState(false);
   const [playheadSec, setPlayheadSec] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [syncFromPlayer, setSyncFromPlayer] = useState(true);
-  const [loopRegion, setLoopRegion] = useState(false);
-  const [markingInBar, setMarkingInBar] = useState<number | null>(null);
   const sentInitialRef = useRef(false);
 
-  // Trimmer selection [barStart, barEnd) & zoom
-  const [barStart, setBarStart] = useState(8);
-  const [barEnd, setBarEnd] = useState(12);
-  const [zoom, setZoom] = useState<1 | 2 | 3>(2);
-  const [activeDrag, setActiveDrag] = useState<DragMode | null>(null);
+  // Unified region targeting (driven directly by KuruMai box-select, Mark In/Out, or Playhead!)
+  const [boxRange, setBoxRange] = useState<{ start: number; end: number; count: number } | null>(null);
+  const [markedRange, setMarkedRange] = useState<{ start: number; end: number; settingEnd: boolean } | null>(null);
+  const [playheadSpan, setPlayheadSpan] = useState<4 | 8>(4);
+  const [loopRegion, setLoopRegion] = useState(false);
 
-  // Refs to avoid stale closures inside the 80ms postMessage listener
-  const timelineRef = useRef<OriginChartTimeline | null>(null);
-  const barStartRef = useRef(barStart);
-  const barEndRef = useRef(barEnd);
-  const syncFromPlayerRef = useRef(syncFromPlayer);
-  const markingInBarRef = useRef<number | null>(markingInBar);
-  useEffect(() => {
-    timelineRef.current = timeline;
-  }, [timeline]);
-  useEffect(() => {
-    barStartRef.current = barStart;
-    barEndRef.current = barEnd;
-  }, [barStart, barEnd]);
-  useEffect(() => {
-    syncFromPlayerRef.current = syncFromPlayer;
-  }, [syncFromPlayer]);
-  useEffect(() => {
-    markingInBarRef.current = markingInBar;
-  }, [markingInBar]);
-
-  const dragRef = useRef<{
-    mode: DragMode;
-    startX: number;
-    origStart: number;
-    origEnd: number;
-    trackWidth: number;
-    trackLeft: number;
-    moved: boolean;
-  } | null>(null);
-
-  // Rewrite controls
+  // AI Command Dock controls
   const [prompt, setPrompt] = useState("");
-  const [activePresetLabel, setActivePresetLabel] = useState<string | null>(null);
-  const [showKnobs, setShowKnobs] = useState(false);
+  const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [keepSlides, setKeepSlides] = useState(false);
+  const [showTuning, setShowTuning] = useState(false);
   const [densityBias, setDensityBias] = useState(0);
   const [slideBias, setSlideBias] = useState(0);
   const [touchBias, setTouchBias] = useState(0);
   const [levelDelta, setLevelDelta] = useState(0);
-  const [keepSlides, setKeepSlides] = useState(false);
   const [temperature, setTemperature] = useState(1.0);
 
-  // Rewrite results & previewing
+  // Proposals & preview state
   const [rewriting, setRewriting] = useState(false);
   const [rewriteError, setRewriteError] = useState<string | null>(null);
   const [rewriteResult, setRewriteResult] = useState<OriginRewriteRegionResult | null>(null);
@@ -264,17 +122,23 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const activeProposal = useMemo(
-    () => rewriteResult?.proposals.find((p) => p.id === previewProposalId) ?? null,
-    [rewriteResult, previewProposalId],
-  );
-
-  // Revoke cover object URL on cleanup/change
+  // Refs for message handler
+  const timelineRef = useRef<OriginChartTimeline | null>(null);
+  const workingMaidataRef = useRef(workingMaidata);
+  const previewProposalIdRef = useRef<string | null>(previewProposalId);
+  const markedRangeRef = useRef(markedRange);
   useEffect(() => {
-    return () => {
-      if (coverUrl) URL.revokeObjectURL(coverUrl);
-    };
-  }, [coverUrl]);
+    timelineRef.current = timeline;
+  }, [timeline]);
+  useEffect(() => {
+    workingMaidataRef.current = workingMaidata;
+  }, [workingMaidata]);
+  useEffect(() => {
+    previewProposalIdRef.current = previewProposalId;
+  }, [previewProposalId]);
+  useEffect(() => {
+    markedRangeRef.current = markedRange;
+  }, [markedRange]);
 
   const barIndexAtTime = useCallback((tl: OriginChartTimeline, sec: number): number => {
     const bars = tl.bars;
@@ -286,89 +150,8 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     return bars.length - 1;
   }, []);
 
-  const ensureFractionVisible = useCallback((frac: number, smooth = false) => {
-    const shell = scrollShellRef.current;
-    const canvas = trackCanvasRef.current;
-    if (!shell || !canvas) return;
-    const x = frac * canvas.scrollWidth;
-    const pad = Math.min(120, shell.clientWidth * 0.2);
-    if (x < shell.scrollLeft + pad || x > shell.scrollLeft + shell.clientWidth - pad) {
-      const target = Math.max(0, x - shell.clientWidth * 0.45);
-      shell.scrollTo({ left: target, behavior: smooth ? "smooth" : "auto" });
-    }
-  }, []);
-
-  // Listen to KuruMai iframe messages (bidirectional sync: player -> timeline)
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      if (event.source !== iframeRef.current?.contentWindow) return;
-      const msg = event.data;
-      if (!msg || typeof msg !== "object") return;
-      if (msg.type === "mpr-player-ready") {
-        setPlayerReady(true);
-      } else if (msg.type === "mpr-chart-loaded") {
-        setChartLoaded(true);
-      } else if (msg.type === "mpr-playback") {
-        const rawTime =
-          typeof msg.currentTime === "number"
-            ? msg.currentTime
-            : typeof msg.time === "number"
-              ? msg.time
-              : null;
-        if (typeof msg.playing === "boolean") {
-          setIsPlaying(msg.playing);
-        }
-        if (rawTime === null) return;
-        const draggingScrub = dragRef.current?.mode === "scrub";
-        if (!draggingScrub) {
-          setPlayheadSec(rawTime);
-        }
-
-        const tl = timelineRef.current;
-        if (!tl || !tl.bars.length) return;
-
-        // Keep top timeline scrolled smoothly to follow playhead
-        if (!dragRef.current && tl.duration_sec > 0 && (msg.playing || msg.scrubbed)) {
-          ensureFractionVisible(rawTime / tl.duration_sec, Boolean(msg.scrubbed));
-        }
-
-        // Player scrub / playback -> sync selection bracket on top timeline!
-        if (!dragRef.current) {
-          const inBar = markingInBarRef.current;
-          if (inBar !== null && (msg.scrubbed || msg.playing)) {
-            const bIdx = barIndexAtTime(tl, rawTime);
-            const nextEnd = Math.max(inBar + 1, Math.min(tl.total_bars, Math.min(inBar + 12, bIdx + 1)));
-            setBarStart(inBar);
-            setBarEnd(nextEnd);
-          } else if (msg.scrubbed && syncFromPlayerRef.current) {
-            const bIdx = barIndexAtTime(tl, rawTime);
-            const total = tl.total_bars;
-            const span = Math.max(1, Math.min(12, barEndRef.current - barStartRef.current));
-            const nextStart = Math.max(0, Math.min(total - span, bIdx));
-            setBarStart(nextStart);
-            setBarEnd(nextStart + span);
-          }
-        }
-      } else if (msg.type === "mpr-chart-error" && typeof msg.message === "string") {
-        setLoadError(msg.message);
-      }
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [barIndexAtTime, ensureFractionVisible]);
-
-  const scrollBracketIntoView = useCallback((startBar: number, endBar: number, total: number) => {
-    const shell = scrollShellRef.current;
-    const canvas = trackCanvasRef.current;
-    if (!shell || !canvas || total <= 0) return;
-    const midFrac = (startBar + endBar) / 2 / total;
-    const targetLeft = midFrac * canvas.scrollWidth - shell.clientWidth / 2;
-    shell.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
-  }, []);
-
   const fetchTimeline = useCallback(
-    async (maidataText: string, targetSlot: number, resetSelection = false) => {
+    async (maidataText: string, targetSlot: number) => {
       const res = await fetch(`/api/console/charts/${encodeURIComponent(chart.id)}/inspect`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -380,21 +163,78 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
       }
       setTimeline(data);
       setSlot(data.slot);
-      if (resetSelection && data.total_bars > 0) {
-        const start = Math.min(
-          Math.max(0, Math.floor((data.total_bars * 0.25) / 4) * 4),
-          Math.max(0, data.total_bars - 4),
-        );
-        const end = Math.min(data.total_bars, start + 4);
-        setBarStart(start);
-        setBarEnd(end);
-        setZoom(data.total_bars > 64 ? 2 : 1);
-        requestAnimationFrame(() => scrollBracketIntoView(start, end, data.total_bars));
-      }
       return data;
     },
-    [chart.id, scrollBracketIntoView],
+    [chart.id],
   );
+
+  // Listen to KuruMai Editor iframe events
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      const msg = event.data;
+      if (!msg || typeof msg !== "object") return;
+
+      if (msg.type === "mpr-editor-ready") {
+        setEditorReady(true);
+      } else if (msg.type === "mpr-editor-loaded") {
+        setEditorLoaded(true);
+      } else if (msg.type === "mpr-editor-error" && typeof msg.message === "string") {
+        setLoadError(msg.message);
+      } else if (msg.type === "mpr-difficulty-changed" && typeof msg.difficulty === "number") {
+        const nextSlot = msg.difficulty;
+        setSlot(nextSlot);
+        setBoxRange(null);
+        setMarkedRange(null);
+        setRewriteResult(null);
+        setPreviewProposalId(null);
+        if (workingMaidataRef.current) {
+          void fetchTimeline(workingMaidataRef.current, nextSlot).catch(() => {});
+        }
+      } else if (msg.type === "mpr-editor-changed" && typeof msg.maidata === "string") {
+        // User manually tweaked notes inside KuruMai Editor -> sync straight to working chart!
+        if (!previewProposalIdRef.current && msg.maidata !== workingMaidataRef.current) {
+          workingMaidataRef.current = msg.maidata;
+          setWorkingMaidata(msg.maidata);
+          setDirtyMaidata(true);
+          setSaveNotice(null);
+        }
+      } else if (msg.type === "mpr-selection-changed") {
+        const tl = timelineRef.current;
+        if (!tl || !tl.bars.length || !msg.count || typeof msg.startSec !== "number") {
+          setBoxRange(null);
+          return;
+        }
+        const b0 = barIndexAtTime(tl, msg.startSec);
+        const endSec = typeof msg.endSec === "number" ? msg.endSec : msg.startSec;
+        const b1Raw = barIndexAtTime(tl, Math.max(msg.startSec, endSec - 0.02)) + 1;
+        const b1 = Math.max(b0 + 1, Math.min(tl.total_bars, Math.min(b0 + 12, b1Raw)));
+        setBoxRange({ start: b0, end: b1, count: Number(msg.count) || 0 });
+        setMarkedRange(null);
+      } else if (msg.type === "mpr-playback") {
+        const t =
+          typeof msg.currentTime === "number"
+            ? msg.currentTime
+            : typeof msg.time === "number"
+              ? msg.time
+              : null;
+        if (t === null) return;
+        setPlayheadSec(t);
+        const mr = markedRangeRef.current;
+        const tl = timelineRef.current;
+        if (mr?.settingEnd && tl && tl.bars.length) {
+          const curBar = barIndexAtTime(tl, t);
+          const nextEnd = Math.max(mr.start + 1, Math.min(tl.total_bars, Math.min(mr.start + 12, curBar + 1)));
+          if (nextEnd !== mr.end) {
+            setMarkedRange({ start: mr.start, end: nextEnd, settingEnd: true });
+          }
+        }
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [barIndexAtTime, fetchTimeline]);
 
   // Load chart zip & inspect timeline on mount
   useEffect(() => {
@@ -417,20 +257,9 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         if (controller.signal.aborted) return;
         setZipData(extracted);
         setWorkingMaidata(extracted.maidata);
-        if (extracted.bgBuffer) {
-          const blob = new Blob([extracted.bgBuffer], { type: extracted.bgMime || "image/png" });
-          setCoverUrl(URL.createObjectURL(blob));
-        }
-        if (extracted.videoBuffer) {
-          setHasVideo(true);
-          const vBlob = new Blob([extracted.videoBuffer], { type: extracted.videoMime || "video/mp4" });
-          const vUrl = URL.createObjectURL(vBlob);
-          extractVideoThumbnails(vUrl, 16, controller.signal).then((frames) => {
-            URL.revokeObjectURL(vUrl);
-            if (!controller.signal.aborted && frames.length) setVideoFrames(frames);
-          });
-        }
-        await fetchTimeline(extracted.maidata, initialSlotFor(chart), true);
+        if (extracted.bgBuffer) setHasCover(true);
+        if (extracted.videoBuffer) setHasVideo(true);
+        await fetchTimeline(extracted.maidata, initialSlotFor(chart));
       } catch (err) {
         if (controller.signal.aborted) return;
         setLoadError(err instanceof Error ? err.message : "Could not load Region Studio.");
@@ -440,9 +269,9 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     return () => controller.abort();
   }, [chart, fetchTimeline]);
 
-  // Initial load into iframe player
+  // Initial load into KuruMai Editor iframe
   useEffect(() => {
-    if (!playerReady || !zipData || !workingMaidata || sentInitialRef.current) return;
+    if (!editorReady || !zipData || !workingMaidata || sentInitialRef.current) return;
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
     sentInitialRef.current = true;
@@ -454,7 +283,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     if (videoCopy) transfers.push(videoCopy);
     win.postMessage(
       {
-        type: "mpr-load-chart",
+        type: "mpr-editor-load",
         maidata: workingMaidata,
         audioBuffer: audioCopy,
         audioMime: zipData.audioMime,
@@ -465,45 +294,70 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
       window.location.origin,
       transfers,
     );
-  }, [playerReady, zipData, workingMaidata, slot]);
+  }, [editorReady, zipData, workingMaidata, slot]);
 
-  const leadInSecFor = useCallback(
-    (bStart: number) => {
-      if (!timeline || !timeline.bars.length) return 0;
-      const b0 = timeline.bars[Math.min(bStart, timeline.bars.length - 1)];
-      const prev = bStart > 0 ? timeline.bars[bStart - 1] : null;
-      return prev ? prev.start_sec : Math.max(0, b0.start_sec - 1.2);
-    },
-    [timeline],
-  );
+  // Resolve active rewrite region [barStart, barEnd) automatically from:
+  // 1) KuruMai box-selection on the note timeline -> 2) Mark In/Out -> 3) Playhead position
+  const totalBars = timeline?.total_bars ?? 1;
+  const playheadBar = useMemo(() => {
+    if (!timeline?.bars.length) return 0;
+    return barIndexAtTime(timeline, playheadSec);
+  }, [timeline, playheadSec, barIndexAtTime]);
 
-  const selectionLeadInSec = useMemo(() => leadInSecFor(barStart), [leadInSecFor, barStart]);
+  const activeRegion = useMemo((): { mode: SelectionMode; start: number; end: number; selectedNotes: number } => {
+    if (boxRange) {
+      return { mode: "box", start: boxRange.start, end: boxRange.end, selectedNotes: boxRange.count };
+    }
+    if (markedRange) {
+      return { mode: "marked", start: markedRange.start, end: markedRange.end, selectedNotes: 0 };
+    }
+    const span = Math.min(playheadSpan, totalBars);
+    const start = Math.max(0, Math.min(totalBars - span, Math.floor(playheadBar / 4) * 4));
+    return { mode: "playhead", start, end: Math.min(totalBars, start + span), selectedNotes: 0 };
+  }, [boxRange, markedRange, playheadBar, playheadSpan, totalBars]);
 
-  const selectionTiming = useMemo(() => {
-    if (!timeline || !timeline.bars.length) return { startSec: 0, endSec: 0, notes: 0, taps: 0, slides: 0 };
-    let notes = 0;
-    let taps = 0;
-    let slides = 0;
+  const { start: barStart, end: barEnd } = activeRegion;
+
+  const regionTiming = useMemo(() => {
+    if (!timeline?.bars.length) return { startSec: 0, endSec: 0, leadInSec: 0, taps: 0, slides: 0 };
     const sIdx = Math.max(0, Math.min(timeline.bars.length - 1, barStart));
     const eIdx = Math.max(sIdx + 1, Math.min(timeline.bars.length, barEnd));
+    let taps = 0;
+    let slides = 0;
     for (let i = sIdx; i < eIdx; i++) {
-      notes += timeline.bars[i].notes;
       taps += timeline.bars[i].taps;
       slides += timeline.bars[i].slides;
     }
+    const prev = sIdx > 0 ? timeline.bars[sIdx - 1] : null;
+    const leadInSec = prev ? prev.start_sec : Math.max(0, timeline.bars[sIdx].start_sec - 1.0);
     return {
       startSec: timeline.bars[sIdx].start_sec,
       endSec: timeline.bars[eIdx - 1].end_sec,
-      notes,
+      leadInSec,
       taps,
       slides,
     };
   }, [timeline, barStart, barEnd]);
 
-  const pushMaidataToPlayer = useCallback(
+  // Sync Loop toggle directly to KuruMai's native WebAudio loop + SeekBar band
+  useEffect(() => {
+    if (!editorReady || !editorLoaded) return;
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    if (loopRegion && regionTiming.endSec > regionTiming.leadInSec) {
+      win.postMessage(
+        { type: "mpr-set-loop", startSec: regionTiming.leadInSec, endSec: regionTiming.endSec },
+        window.location.origin,
+      );
+    } else {
+      win.postMessage({ type: "mpr-set-loop", startSec: null, endSec: null }, window.location.origin);
+    }
+  }, [editorReady, editorLoaded, loopRegion, regionTiming.leadInSec, regionTiming.endSec]);
+
+  const pushMaidataToEditor = useCallback(
     (maidataText: string, targetSlot: number, seekToSec?: number, autoplay = false) => {
       const win = iframeRef.current?.contentWindow;
-      if (!win || !playerReady) return;
+      if (!win || !editorReady) return;
       win.postMessage(
         {
           type: "mpr-update-maidata",
@@ -515,48 +369,25 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         window.location.origin,
       );
     },
-    [playerReady],
+    [editorReady],
   );
 
-  const seekPlayer = useCallback(
-    (sec: number, autoplay = true) => {
-      const win = iframeRef.current?.contentWindow;
-      if (!win || !playerReady) return;
-      setPlayheadSec(Math.max(0, sec));
-      win.postMessage({ type: "mpr-seek", timeSec: Math.max(0, sec), autoplay }, window.location.origin);
-    },
-    [playerReady],
-  );
-
-  // Sync Loop toggle & region bounds directly to KuruMai's native WebAudio loop + SeekBar band
-  useEffect(() => {
-    if (!playerReady || !chartLoaded) return;
-    const win = iframeRef.current?.contentWindow;
-    if (!win) return;
-    if (loopRegion && selectionTiming.endSec > selectionLeadInSec) {
-      win.postMessage(
-        { type: "mpr-set-loop", startSec: selectionLeadInSec, endSec: selectionTiming.endSec },
-        window.location.origin,
-      );
-    } else {
-      win.postMessage({ type: "mpr-set-loop", startSec: null, endSec: null }, window.location.origin);
-    }
-  }, [playerReady, chartLoaded, loopRegion, selectionLeadInSec, selectionTiming.endSec]);
-
-  // Switch difficulty slot
-  async function handleSlotChange(nextSlot: number) {
-    if (nextSlot === slot || !workingMaidata) return;
-    setRewriteResult(null);
-    setPreviewProposalId(null);
-    try {
-      const tl = await fetchTimeline(workingMaidata, nextSlot, false);
-      pushMaidataToPlayer(workingMaidata, tl.slot, selectionLeadInSec, false);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not switch difficulty.");
-    }
+  function handleMarkStart() {
+    if (!timeline) return;
+    const b = Math.max(0, Math.min(totalBars - 1, playheadBar));
+    setBoxRange(null);
+    setMarkedRange({ start: b, end: Math.min(totalBars, b + 4), settingEnd: true });
   }
 
-  // Cover art / PV video pickers inside Studio
+  function handleMarkEnd() {
+    if (!timeline) return;
+    const endB = Math.max(1, Math.min(totalBars, playheadBar + 1));
+    const startB = markedRange ? markedRange.start : Math.max(0, endB - 4);
+    const clampedStart = endB <= startB ? Math.max(0, endB - 4) : Math.max(startB, endB - 12);
+    setBoxRange(null);
+    setMarkedRange({ start: clampedStart, end: endB, settingEnd: false });
+  }
+
   async function handlePickCover(file: File | null) {
     if (!file) return;
     const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
@@ -571,16 +402,16 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     setSaveError(null);
     setSaveNotice(null);
     setPendingCoverFile(file);
+    setHasCover(true);
     const buf = await file.arrayBuffer();
-    const mime = file.type || "image/png";
-    setCoverUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return URL.createObjectURL(new Blob([buf], { type: mime }));
-    });
     const win = iframeRef.current?.contentWindow;
-    if (win && playerReady) {
+    if (win && editorReady) {
       const copy = buf.slice(0);
-      win.postMessage({ type: "mpr-set-media", bgBuffer: copy, bgMime: mime }, window.location.origin, [copy]);
+      win.postMessage(
+        { type: "mpr-set-media", bgBuffer: copy, bgMime: file.type || "image/png" },
+        window.location.origin,
+        [copy],
+      );
     }
   }
 
@@ -600,172 +431,19 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     setPendingVideoFile(file);
     setHasVideo(true);
     const buf = await file.arrayBuffer();
-    const mime = file.type || "video/mp4";
-    const vUrl = URL.createObjectURL(new Blob([buf], { type: mime }));
-    extractVideoThumbnails(vUrl, 16).then((frames) => {
-      URL.revokeObjectURL(vUrl);
-      if (frames.length) setVideoFrames(frames);
-    });
     const win = iframeRef.current?.contentWindow;
-    if (win && playerReady) {
+    if (win && editorReady) {
       const copy = buf.slice(0);
-      win.postMessage({ type: "mpr-set-media", videoBuffer: copy, videoMime: mime }, window.location.origin, [copy]);
+      win.postMessage(
+        { type: "mpr-set-media", videoBuffer: copy, videoMime: file.type || "video/mp4" },
+        window.location.origin,
+        [copy],
+      );
     }
-  }
-
-  // ---------------------------------------------------------------- IG-style Trimmer pointer physics
-  const totalBars = timeline?.total_bars ?? 1;
-  const maxBarNotes = useMemo(() => {
-    if (!timeline?.bars.length) return 1;
-    return Math.max(4, ...timeline.bars.map((b) => b.notes));
-  }, [timeline]);
-
-  // Generous horizontal filmstrip width when zoomed so handles are tactile even on 120+ bar songs
-  const trackMinWidthPx = useMemo(() => {
-    if (zoom === 1) return 0; // fit 100%
-    const pxPerBar = zoom === 2 ? 15 : 26;
-    return Math.max(760, totalBars * pxPerBar);
-  }, [zoom, totalBars]);
-
-  function startTrimmerDrag(e: React.PointerEvent<HTMLElement>, mode: DragMode) {
-    e.stopPropagation();
-    const canvas = trackCanvasRef.current;
-    if (!canvas || !timeline) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0) return;
-
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setActiveDrag(mode);
-    if (mode !== "scrub") setMarkingInBar(null);
-    dragRef.current = {
-      mode,
-      startX: e.clientX,
-      origStart: barStart,
-      origEnd: barEnd,
-      trackWidth: rect.width,
-      trackLeft: rect.left,
-      moved: false,
-    };
-
-    if (mode === "scrub") {
-      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      const sec = frac * timeline.duration_sec;
-      setPlayheadSec(sec);
-    }
-  }
-
-  function onTrimmerPointerMove(e: React.PointerEvent<HTMLElement>) {
-    const d = dragRef.current;
-    if (!d || !timeline) return;
-
-    const dx = e.clientX - d.startX;
-    if (Math.abs(dx) > 2) d.moved = true;
-
-    if (d.mode === "scrub") {
-      const frac = Math.max(0, Math.min(1, (e.clientX - d.trackLeft) / d.trackWidth));
-      setPlayheadSec(frac * timeline.duration_sec);
-      return;
-    }
-
-    const deltaBars = Math.round((dx / d.trackWidth) * totalBars);
-    if (d.mode === "move") {
-      const span = d.origEnd - d.origStart;
-      const nextStart = Math.max(0, Math.min(totalBars - span, d.origStart + deltaBars));
-      setBarStart(nextStart);
-      setBarEnd(nextStart + span);
-    } else if (d.mode === "trim-left") {
-      const minStart = Math.max(0, d.origEnd - 12);
-      const maxStart = d.origEnd - 1;
-      const nextStart = Math.max(minStart, Math.min(maxStart, d.origStart + deltaBars));
-      setBarStart(nextStart);
-    } else if (d.mode === "trim-right") {
-      const minEnd = d.origStart + 1;
-      const maxEnd = Math.min(totalBars, d.origStart + 12);
-      const nextEnd = Math.max(minEnd, Math.min(maxEnd, d.origEnd + deltaBars));
-      setBarEnd(nextEnd);
-    }
-  }
-
-  function onTrimmerPointerUp(e: React.PointerEvent<HTMLElement>) {
-    const d = dragRef.current;
-    if (!d || !timeline) return;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    dragRef.current = null;
-    setActiveDrag(null);
-
-    if (d.mode === "scrub") {
-      const frac = Math.max(0, Math.min(1, (e.clientX - d.trackLeft) / d.trackWidth));
-      seekPlayer(frac * timeline.duration_sec, false);
-    } else if (d.moved) {
-      // Sync player smoothly to 1-bar lead-in after repositioning/trimming the clip
-      seekPlayer(leadInSecFor(barStart), false);
-    }
-  }
-
-  const currentPlayerBar = useMemo(() => {
-    if (!timeline?.bars.length) return 0;
-    return barIndexAtTime(timeline, playheadSec);
-  }, [timeline, playheadSec, barIndexAtTime]);
-
-  function handleMarkStart() {
-    if (!timeline) return;
-    const b = Math.max(0, Math.min(totalBars - 1, currentPlayerBar));
-    const span = Math.max(1, Math.min(12, barEnd - barStart));
-    const nextEnd = Math.min(totalBars, Math.max(b + 1, b + span));
-    setBarStart(b);
-    setBarEnd(nextEnd);
-    setMarkingInBar(b);
-    scrollBracketIntoView(b, nextEnd, totalBars);
-  }
-
-  function handleMarkEnd() {
-    if (!timeline) return;
-    const targetEnd = Math.max(1, Math.min(totalBars, currentPlayerBar + 1));
-    const baseStart = markingInBar !== null ? markingInBar : barStart;
-    if (targetEnd <= baseStart) {
-      const nextStart = Math.max(0, targetEnd - 4);
-      setBarStart(nextStart);
-      setBarEnd(targetEnd);
-      scrollBracketIntoView(nextStart, targetEnd, totalBars);
-    } else {
-      const clampedStart = Math.max(baseStart, targetEnd - 12);
-      setBarStart(clampedStart);
-      setBarEnd(targetEnd);
-      scrollBracketIntoView(clampedStart, targetEnd, totalBars);
-    }
-    setMarkingInBar(null);
-  }
-
-  function handleSelectHere() {
-    if (!timeline) return;
-    const span = Math.max(2, Math.min(12, barEnd - barStart));
-    const nextStart = Math.max(0, Math.min(totalBars - span, currentPlayerBar));
-    const nextEnd = Math.min(totalBars, nextStart + span);
-    setBarStart(nextStart);
-    setBarEnd(nextEnd);
-    setMarkingInBar(null);
-    scrollBracketIntoView(nextStart, nextEnd, totalBars);
-  }
-
-  // Click anywhere outside the bracket on the filmstrip -> slide bracket smoothly there
-  function onStripBackgroundClick(e: React.MouseEvent<HTMLDivElement>) {
-    if (!timeline || !trackCanvasRef.current) return;
-    const rect = trackCanvasRef.current.getBoundingClientRect();
-    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const clickedBar = Math.min(totalBars - 1, Math.max(0, Math.floor(frac * totalBars)));
-    const span = Math.max(2, Math.min(12, barEnd - barStart));
-    const nextStart = Math.max(0, Math.min(totalBars - span, Math.floor(clickedBar / 4) * 4));
-    const nextEnd = Math.min(totalBars, nextStart + span);
-    setBarStart(nextStart);
-    setBarEnd(nextEnd);
-    setMarkingInBar(null);
-    seekPlayer(leadInSecFor(nextStart), false);
   }
 
   function applyPreset(p: PresetItem) {
-    setActivePresetLabel(p.label);
+    setActivePreset(p.label);
     setPrompt(p.prompt);
     setDensityBias(p.density_bias ?? 0);
     setSlideBias(p.slide_bias ?? 0);
@@ -779,6 +457,9 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     setRewriting(true);
     setRewriteError(null);
     setSaveNotice(null);
+    if (markedRange?.settingEnd) {
+      setMarkedRange({ ...markedRange, settingEnd: false });
+    }
     try {
       const res = await fetch(`/api/console/charts/${encodeURIComponent(chart.id)}/rewrite`, {
         method: "POST",
@@ -807,7 +488,7 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
       if (body.proposals.length > 0) {
         const first = body.proposals[0];
         setPreviewProposalId(first.id);
-        pushMaidataToPlayer(first.maidata, slot, selectionLeadInSec, true);
+        pushMaidataToEditor(first.maidata, slot, regionTiming.leadInSec, true);
       }
     } catch (err) {
       setRewriteError(err instanceof Error ? err.message : "Could not reach Origin for region rewrite.");
@@ -818,26 +499,27 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
 
   function previewProposal(prop: OriginRewriteProposal) {
     setPreviewProposalId(prop.id);
-    pushMaidataToPlayer(prop.maidata, slot, selectionLeadInSec, true);
+    pushMaidataToEditor(prop.maidata, slot, regionTiming.leadInSec, true);
   }
 
-  function previewOriginal() {
+  function revertToOriginal() {
     setPreviewProposalId(null);
-    pushMaidataToPlayer(workingMaidata, slot, selectionLeadInSec, true);
+    pushMaidataToEditor(workingMaidata, slot, regionTiming.leadInSec, false);
   }
 
   async function applyProposal(prop: OriginRewriteProposal) {
     setHistory((prev) => [...prev.slice(-19), workingMaidata]);
+    workingMaidataRef.current = prop.maidata;
     setWorkingMaidata(prop.maidata);
     setDirtyMaidata(true);
     setPreviewProposalId(null);
     setRewriteResult(null);
     setSaveNotice(null);
-    pushMaidataToPlayer(prop.maidata, slot, selectionLeadInSec, false);
+    pushMaidataToEditor(prop.maidata, slot, regionTiming.leadInSec, false);
     try {
-      await fetchTimeline(prop.maidata, slot, false);
+      await fetchTimeline(prop.maidata, slot);
     } catch {
-      // keep existing timeline if inspect hiccups
+      // keep existing bar timing if inspect hiccups
     }
   }
 
@@ -845,13 +527,14 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     if (!history.length) return;
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
+    workingMaidataRef.current = prev;
     setWorkingMaidata(prev);
     setDirtyMaidata(true);
     setPreviewProposalId(null);
     setSaveNotice(null);
-    pushMaidataToPlayer(prev, slot, selectionLeadInSec, false);
+    pushMaidataToEditor(prev, slot, regionTiming.leadInSec, false);
     try {
-      await fetchTimeline(prev, slot, false);
+      await fetchTimeline(prev, slot);
     } catch {
       // ignore
     }
@@ -897,34 +580,20 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
     }
   }
 
+  const activeProposal = useMemo(
+    () => rewriteResult?.proposals.find((p) => p.id === previewProposalId) ?? null,
+    [rewriteResult, previewProposalId],
+  );
   const hasUnsaved = dirtyMaidata || Boolean(pendingCoverFile) || Boolean(pendingVideoFile);
-  const selLeftPct = (barStart / Math.max(1, totalBars)) * 100;
-  const selRightPct = (barEnd / Math.max(1, totalBars)) * 100;
-  const selWidthPct = Math.max(0.5, selRightPct - selLeftPct);
-  const playheadPct =
-    timeline && timeline.duration_sec > 0
-      ? Math.max(0, Math.min(100, (playheadSec / timeline.duration_sec) * 100))
-      : 0;
 
-  // Build ruler ticks every 2 or 4 bars depending on zoom
-  const rulerTicks = useMemo(() => {
-    if (!timeline?.bars.length) return [];
-    const minorStep = zoom === 1 && totalBars > 80 ? 4 : 2;
-    const majorStep = zoom === 1 && totalBars > 80 ? 16 : 8;
-    const items: { bar: number; pct: number; major: boolean; label: string }[] = [];
-    for (let b = 0; b < totalBars; b += minorStep) {
-      const major = b % majorStep === 0;
-      items.push({
-        bar: b,
-        pct: (b / totalBars) * 100,
-        major,
-        label: major ? `${fmtTimeShort(timeline.bars[b].start_sec)}` : "",
-      });
-    }
-    return items;
-  }, [timeline, totalBars, zoom]);
-
-  const hasVisualMedia = videoFrames.length > 0 || Boolean(coverUrl);
+  const sourceLabel =
+    activeRegion.mode === "box"
+      ? `Timeline selection (${activeRegion.selectedNotes} notes)`
+      : activeRegion.mode === "marked"
+        ? markedRange?.settingEnd
+          ? "Marking end…"
+          : "Marked range"
+        : "At playhead";
 
   return (
     <div className={styles.wrap}>
@@ -939,28 +608,30 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
               <span className="hl-lead">{chart.title}</span>
               {chart.artist && <span className="hl-rest"> {chart.artist}</span>}
             </h1>
-            <span className={styles.metaTag}>Region Studio · {modelDisplayName(chart.model)}</span>
+            <span className={styles.metaTag}>
+              Region Studio · KuruMai · {modelDisplayName(chart.model)}
+            </span>
           </div>
         </div>
 
         <div className={styles.topActions}>
-          {timeline && timeline.available_slots.length > 1 && (
-            <div className={styles.slotBar} role="tablist" aria-label="Difficulty slot">
-              {timeline.available_slots.map((item) => (
-                <button
-                  key={item.slot}
-                  type="button"
-                  role="tab"
-                  aria-selected={item.slot === slot}
-                  data-active={item.slot === slot}
-                  className={styles.slotBtn}
-                  onClick={() => handleSlotChange(item.slot)}
-                >
-                  {item.difficulty} <span className="num">{item.level.toFixed(1)}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <button
+            type="button"
+            className={styles.toolBtn}
+            data-active={hasCover}
+            onClick={() => coverInputRef.current?.click()}
+          >
+            <UploadIcon size={12} /> {hasCover ? "Cover" : "+ Cover"}
+          </button>
+
+          <button
+            type="button"
+            className={styles.toolBtn}
+            data-active={hasVideo}
+            onClick={() => videoInputRef.current?.click()}
+          >
+            <UploadIcon size={12} /> {hasVideo ? "Video" : "+ PV"}
+          </button>
 
           <button
             type="button"
@@ -995,9 +666,8 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
           {saveError}
         </div>
       )}
-      {saveNotice && <div className={styles.saveNotice}>{saveNotice}</div>}
+      {saveNotice && <div className={styles.notice}>{saveNotice}</div>}
 
-      {/* Hidden media pickers */}
       <input
         ref={coverInputRef}
         type="file"
@@ -1013,556 +683,328 @@ export function RegionStudio({ chart }: { chart: ChartObject }) {
         onChange={(e) => handlePickVideo(e.target.files?.[0] ?? null)}
       />
 
-      {/* IG-Style Filmstrip & Cover-Art Trimmer */}
-      <section className={styles.trimmerPanel} aria-label="Region timeline trimmer">
-        <div className={styles.trimmerHead}>
-          <div className={styles.trimmerReadout}>
-            <span className={`${styles.rangePrimary} num`}>
+      {/* Full-width KuruMai Editor: one real timeline, one playfield, manual + AI editing */}
+      <section className={styles.editorShell} aria-label="KuruMai Chart Editor">
+        {activeProposal && (
+          <div className={styles.previewBanner}>
+            <span>
+              Previewing #{activeProposal.rank} · {activeProposal.label}
+            </span>
+            <button type="button" className={styles.toolBtn} onClick={revertToOriginal}>
+              Original
+            </button>
+            <button
+              type="button"
+              className={`${ui.pill} ${ui.pillLight} ${ui.pillSm}`}
+              onClick={() => applyProposal(activeProposal)}
+            >
+              Apply
+            </button>
+          </div>
+        )}
+        <iframe
+          ref={iframeRef}
+          src="/kurumai/embed.html?mode=editor&lang=en&controlsStyle=docked"
+          className={styles.iframe}
+          title="KuruMai Region Studio"
+          allow="autoplay; fullscreen"
+        />
+        {!editorLoaded && <div className={styles.iframeLoading}>Loading KuruMai editor…</div>}
+      </section>
+
+      {/* Cursor-style AI Region Rewrite Command Dock */}
+      <section className={styles.commandDock} aria-label="Sonata 4.1 AI region rewrite">
+        <div className={styles.dockHead}>
+          <div className={styles.targetInfo}>
+            <span className={styles.sourcePill} data-locked={activeRegion.mode !== "playhead"}>
+              {sourceLabel}
+            </span>
+            <span className={styles.rangeLabel}>
               Bars {barStart + 1}–{barEnd}
             </span>
-            <span className={`${styles.rangeSecondary} num`}>
-              {fmtTime(selectionTiming.startSec)} – {fmtTime(selectionTiming.endSec)} · {barEnd - barStart} bars
+            <span className={styles.rangeDetail}>
+              {fmtTime(regionTiming.startSec)} – {fmtTime(regionTiming.endSec)} · {barEnd - barStart} bars
+              {timeline ? ` · ${regionTiming.taps} tap / ${regionTiming.slides} slide` : ""}
             </span>
-            {timeline && (
-              <span className={`${styles.rangeStat} num`}>
-                {timeline.bpm} BPM · {selectionTiming.taps} tap / {selectionTiming.slides} slide
-              </span>
-            )}
           </div>
 
-          <div className={styles.trimmerTools}>
+          <div className={styles.dockControls}>
+            {activeRegion.mode === "playhead" && (
+              <div className={styles.spanSeg} role="group" aria-label="Default bar span">
+                {([4, 8] as const).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={styles.spanBtn}
+                    data-active={playheadSpan === n}
+                    onClick={() => setPlayheadSpan(n)}
+                  >
+                    {n}b
+                  </button>
+                ))}
+              </div>
+            )}
+
             <button
               type="button"
               className={styles.toolBtn}
-              onClick={() => seekPlayer(selectionLeadInSec, true)}
-              disabled={!chartLoaded}
+              data-active={Boolean(markedRange?.settingEnd)}
+              onClick={handleMarkStart}
+              disabled={!timeline}
+              title="Pin region start to KuruMai playhead"
             >
-              <PlayIcon size={12} /> Play
+              Set start
             </button>
-
+            <button
+              type="button"
+              className={styles.toolBtn}
+              onClick={handleMarkEnd}
+              disabled={!timeline}
+              title="Pin region end to KuruMai playhead"
+            >
+              Set end
+            </button>
+            {markedRange && (
+              <button type="button" className={styles.toolBtn} onClick={() => setMarkedRange(null)}>
+                Clear
+              </button>
+            )}
             <button
               type="button"
               className={styles.toolBtn}
               data-active={loopRegion}
               onClick={() => setLoopRegion((v) => !v)}
-              title="Loop selected bars during playback"
+              title="Loop selected bars inside KuruMai"
             >
               Loop
             </button>
-
-            <button
-              type="button"
-              className={styles.toolBtn}
-              data-active={syncFromPlayer}
-              onClick={() => setSyncFromPlayer((v) => !v)}
-              title="Automatically move selection when scrubbing the player below"
-            >
-              Sync scrub
-            </button>
-
-            <div className={styles.zoomSeg} role="group" aria-label="Timeline zoom">
-              {([1, 2, 3] as const).map((z) => (
-                <button
-                  key={z}
-                  type="button"
-                  className={styles.zoomBtn}
-                  data-active={zoom === z}
-                  onClick={() => {
-                    setZoom(z);
-                    requestAnimationFrame(() => scrollBracketIntoView(barStart, barEnd, totalBars));
-                  }}
-                >
-                  {z === 1 ? "Fit" : `${z}×`}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              className={styles.toolBtn}
-              data-active={Boolean(coverUrl)}
-              onClick={() => coverInputRef.current?.click()}
-            >
-              <UploadIcon size={12} /> {coverUrl ? "Cover" : "+ Cover"}
-            </button>
-
-            <button
-              type="button"
-              className={styles.toolBtn}
-              data-active={hasVideo}
-              onClick={() => videoInputRef.current?.click()}
-            >
-              <UploadIcon size={12} /> {hasVideo ? "Video" : "+ PV"}
-            </button>
           </div>
         </div>
 
-        <div ref={scrollShellRef} className={styles.scrollShell}>
-          <div
-            ref={trackCanvasRef}
-            className={styles.trackCanvas}
-            style={{ width: trackMinWidthPx ? `${trackMinWidthPx}px` : "100%" }}
-          >
-            {/* Ruler (scrub playhead) */}
-            <div
-              className={styles.ruler}
-              onPointerDown={(e) => startTrimmerDrag(e, "scrub")}
-              onPointerMove={onTrimmerPointerMove}
-              onPointerUp={onTrimmerPointerUp}
-              onPointerCancel={onTrimmerPointerUp}
-              title="Drag ruler to scrub playhead"
-            >
-              {rulerTicks.map((t) => (
-                <div key={t.bar} style={{ position: "absolute", left: `${t.pct}%`, top: 0, bottom: 0 }}>
-                  {t.label && <span className={styles.rulerLabel}>{t.label}</span>}
-                  <span className={styles.rulerTick} data-major={t.major} />
-                </div>
-              ))}
-            </div>
-
-            {/* Filmstrip / Cover-Art Track + Trimmer Bracket */}
-            <div className={styles.stripFrame}>
-              <div className={styles.stripClip} onClick={onStripBackgroundClick}>
-                {videoFrames.length > 0 ? (
-                  <>
-                    <div className={styles.videoFrames}>
-                      {videoFrames.map((src, i) => (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img key={i} src={src} alt="" className={styles.videoFrameImg} draggable={false} />
-                      ))}
-                    </div>
-                    <div className={styles.coverStripScrim} />
-                  </>
-                ) : coverUrl ? (
-                  <>
-                    <div
-                      className={styles.coverStrip}
-                      style={{ backgroundImage: `url(${coverUrl})` }}
-                    />
-                    <div className={styles.coverStripScrim} />
-                  </>
-                ) : null}
-
-                {/* Subtle monochrome density silhouette */}
-                <div className={styles.waveLayer} data-has-media={hasVisualMedia}>
-                  {(timeline?.bars ?? []).map((b) => {
-                    const pct = Math.max(4, Math.min(100, Math.round((b.notes / maxBarNotes) * 100)));
-                    return (
-                      <div key={b.bar} className={styles.waveBar}>
-                        {b.slides > 0 && <span className={styles.waveSlideDot} />}
-                        <span className={styles.waveStem} style={{ height: `${pct}%` }} />
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Unselected dimmed curtains */}
-                <div className={styles.curtainLeft} style={{ width: `${selLeftPct}%` }} />
-                <div className={styles.curtainRight} style={{ width: `${Math.max(0, 100 - selRightPct)}%` }} />
-              </div>
-
-              {/* Tactile IG-style Trimmer Bracket */}
-              <div
-                className={styles.bracket}
-                data-dragging={activeDrag !== null}
-                style={{ left: `${selLeftPct}%`, width: `${selWidthPct}%` }}
-                onPointerDown={(e) => startTrimmerDrag(e, "move")}
-                onPointerMove={onTrimmerPointerMove}
-                onPointerUp={onTrimmerPointerUp}
-                onPointerCancel={onTrimmerPointerUp}
-                title="Drag bracket to move region, or drag left/right handles to trim"
-              >
-                <div className={styles.bracketInner} />
-                <div
-                  className={styles.handleLeft}
-                  onPointerDown={(e) => startTrimmerDrag(e, "trim-left")}
-                  onPointerMove={onTrimmerPointerMove}
-                  onPointerUp={onTrimmerPointerUp}
-                  onPointerCancel={onTrimmerPointerUp}
-                  role="slider"
-                  aria-label="Trim region start"
-                  aria-valuemin={1}
-                  aria-valuemax={barEnd}
-                  aria-valuenow={barStart + 1}
-                  tabIndex={0}
-                >
-                  <span className={styles.handleGrip} />
-                </div>
-                <div
-                  className={styles.handleRight}
-                  onPointerDown={(e) => startTrimmerDrag(e, "trim-right")}
-                  onPointerMove={onTrimmerPointerMove}
-                  onPointerUp={onTrimmerPointerUp}
-                  onPointerCancel={onTrimmerPointerUp}
-                  role="slider"
-                  aria-label="Trim region end"
-                  aria-valuemin={barStart + 1}
-                  aria-valuemax={totalBars}
-                  aria-valuenow={barEnd}
-                  tabIndex={0}
-                >
-                  <span className={styles.handleGrip} />
-                </div>
-              </div>
-            </div>
-
-            {/* Playhead needle */}
-            {timeline && timeline.duration_sec > 0 && (
-              <div className={styles.playheadLine} style={{ left: `${playheadPct}%` }}>
-                <span className={styles.playheadCap} />
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className={styles.dragHint}>
-          <span>
-            {markingInBar !== null
-              ? `Start set at Bar ${markingInBar + 1} — scrub the player below and click Set end`
-              : "Scrub the player below to move selection automatically, or drag the bracket / handles above"}
-          </span>
-          {timeline && (
-            <span className="num">
-              Bar {currentPlayerBar + 1} · {fmtTime(playheadSec)} / {fmtTime(timeline.duration_sec)}
-              {isPlaying ? " · Playing" : ""}
-            </span>
-          )}
-        </div>
-      </section>
-
-      {/* Main Split Workspace */}
-      <div className={styles.workspace}>
-        {/* Left: Live KuruMai Player */}
-        <section className={styles.playerPanel} aria-label="Live chart player">
-          <div className={styles.playerBanner}>
-            <span className={styles.playerStatus} data-preview={Boolean(activeProposal)}>
-              {activeProposal
-                ? `Previewing #${activeProposal.rank} · ${activeProposal.label}`
-                : `Player · Bar ${currentPlayerBar + 1} (${fmtTime(playheadSec)})`}
-            </span>
-            <div className={styles.proposalActions}>
-              <button
-                type="button"
-                className={styles.toolBtn}
-                data-active={markingInBar !== null}
-                onClick={handleMarkStart}
-                disabled={!timeline}
-                title="Set region start to player's current bar"
-              >
-                Set start
-              </button>
-              <button
-                type="button"
-                className={styles.toolBtn}
-                onClick={handleMarkEnd}
-                disabled={!timeline}
-                title="Set region end to player's current bar"
-              >
-                Set end
-              </button>
-              <button
-                type="button"
-                className={styles.toolBtn}
-                onClick={handleSelectHere}
-                disabled={!timeline}
-                title="Snap current region window to player's position"
-              >
-                Select here
-              </button>
-              {activeProposal && (
-                <>
-                  <button type="button" className={styles.toolBtn} onClick={previewOriginal}>
-                    Original
-                  </button>
-                  <button
-                    type="button"
-                    className={`${ui.pill} ${ui.pillLight} ${ui.pillSm}`}
-                    onClick={() => applyProposal(activeProposal)}
-                  >
-                    Apply #{activeProposal.rank}
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className={styles.iframeShell}>
-            <iframe
-              ref={iframeRef}
-              src="/kurumai/embed.html?mode=player&lang=en&playable=on&controlsStyle=docked&controlsLayout=center"
-              className={styles.iframe}
-              title="KuruMai region preview"
-              allow="autoplay; fullscreen"
-            />
-            {!chartLoaded && <div className={styles.iframeLoading}>Loading KuruMai…</div>}
-          </div>
-        </section>
-
-        {/* Right: AI Region Rewrite Controls & Proposals */}
-        <section className={styles.rewritePanel} aria-label="Sonata 4.1 region rewrite controls">
-          <div className={styles.panelHeading}>
-            <h2>Region rewrite</h2>
-            <span className={`${c.mono} ${c.faint}`}>
-              Bars {barStart + 1}–{barEnd}
-            </span>
-          </div>
-
-          <textarea
-            className={styles.promptBox}
+        <form
+          className={styles.promptRow}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runRewrite();
+          }}
+        >
+          <input
+            type="text"
+            className={styles.promptInput}
             value={prompt}
             onChange={(e) => {
               setPrompt(e.target.value);
-              setActivePresetLabel(null);
+              setActivePreset(null);
             }}
-            placeholder="Describe the change, e.g. denser taps with fewer slides, keep existing slides, or raise density..."
+            placeholder={`Box-select notes in KuruMai or scroll playhead, then describe rewrite for Bars ${barStart + 1}–${barEnd}…`}
           />
-
-          <div className={styles.presets}>
-            {PRESETS.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                className={styles.presetChip}
-                data-on={activePresetLabel === p.label}
-                onClick={() => applyPreset(p)}
-              >
-                {p.label}
-              </button>
-            ))}
+          <div className={styles.promptActions}>
+            <button
+              type="button"
+              className={styles.toolBtn}
+              data-active={keepSlides}
+              onClick={() => setKeepSlides((v) => !v)}
+              title="Lock existing slides and rewrite tap/hold/touch patterns only"
+            >
+              Keep slides
+            </button>
+            <button
+              type="button"
+              className={styles.toolBtn}
+              data-active={showTuning}
+              onClick={() => setShowTuning((v) => !v)}
+            >
+              Tuning
+            </button>
+            <button
+              type="submit"
+              className={`${ui.pill} ${ui.pillLight}`}
+              disabled={rewriting || !workingMaidata}
+              aria-busy={rewriting || undefined}
+            >
+              {rewriting ? "Rewriting…" : "Rewrite"}
+            </button>
           </div>
+        </form>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={keepSlides}
-            data-on={keepSlides}
-            className={styles.switchRow}
-            onClick={() => {
-              setKeepSlides((v) => !v);
-              setActivePresetLabel(null);
-            }}
-          >
-            <span className={styles.switchText}>
-              <span className={styles.switchTitle}>Keep existing slides</span>
-              <span className={styles.switchSub}>Lock current slide paths and rewrite tap, hold, and touch notes only</span>
-            </span>
-            <span className={styles.switchTrack} data-on={keepSlides} aria-hidden="true">
-              <span className={styles.switchThumb} />
-            </span>
-          </button>
+        <div className={styles.presetsRow}>
+          {PRESETS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              className={styles.presetChip}
+              data-on={activePreset === p.label}
+              onClick={() => applyPreset(p)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
 
-          <button
-            type="button"
-            className={styles.knobsToggle}
-            aria-expanded={showKnobs}
-            onClick={() => setShowKnobs((v) => !v)}
-          >
-            <span>Fine-tune parameters</span>
-            <span className={styles.knobsToggleMeta}>{showKnobs ? "Hide" : "Show"}</span>
-          </button>
+        {showTuning && (
+          <div className={styles.sliderGrid}>
+            <label className={styles.sliderItem}>
+              <span className={styles.sliderHead}>
+                <span>Tap density</span>
+                <span className="num">{densityBias.toFixed(2)}</span>
+              </span>
+              <input
+                type="range"
+                className={styles.rangeInput}
+                min={-1.5}
+                max={1.5}
+                step={0.05}
+                value={densityBias}
+                onChange={(e) => setDensityBias(Number(e.target.value))}
+              />
+            </label>
+            <label className={styles.sliderItem}>
+              <span className={styles.sliderHead}>
+                <span>Slide bias</span>
+                <span className="num">{slideBias.toFixed(2)}</span>
+              </span>
+              <input
+                type="range"
+                className={styles.rangeInput}
+                min={-4.0}
+                max={1.5}
+                step={0.1}
+                value={slideBias}
+                onChange={(e) => setSlideBias(Number(e.target.value))}
+              />
+            </label>
+            <label className={styles.sliderItem}>
+              <span className={styles.sliderHead}>
+                <span>Touch bias</span>
+                <span className="num">{touchBias.toFixed(2)}</span>
+              </span>
+              <input
+                type="range"
+                className={styles.rangeInput}
+                min={-2.5}
+                max={1.8}
+                step={0.1}
+                value={touchBias}
+                onChange={(e) => setTouchBias(Number(e.target.value))}
+              />
+            </label>
+            <label className={styles.sliderItem}>
+              <span className={styles.sliderHead}>
+                <span>Level delta</span>
+                <span className="num">{levelDelta >= 0 ? `+${levelDelta.toFixed(1)}` : levelDelta.toFixed(1)}</span>
+              </span>
+              <input
+                type="range"
+                className={styles.rangeInput}
+                min={-2.0}
+                max={2.0}
+                step={0.1}
+                value={levelDelta}
+                onChange={(e) => setLevelDelta(Number(e.target.value))}
+              />
+            </label>
+            <label className={styles.sliderItem}>
+              <span className={styles.sliderHead}>
+                <span>Temperature</span>
+                <span className="num">{temperature.toFixed(2)}</span>
+              </span>
+              <input
+                type="range"
+                className={styles.rangeInput}
+                min={0.82}
+                max={1.2}
+                step={0.02}
+                value={temperature}
+                onChange={(e) => setTemperature(Number(e.target.value))}
+              />
+            </label>
+          </div>
+        )}
 
-          {showKnobs && (
-            <div className={styles.sliderGrid}>
-              <label className={styles.sliderItem}>
-                <span className={styles.sliderHead}>
-                  <span>Tap density bias</span>
-                  <span className="num">{densityBias.toFixed(2)}</span>
-                </span>
-                <input
-                  type="range"
-                  className={styles.rangeInput}
-                  min={-1.5}
-                  max={1.5}
-                  step={0.05}
-                  value={densityBias}
-                  onChange={(e) => {
-                    setDensityBias(Number(e.target.value));
-                    setActivePresetLabel(null);
-                  }}
-                />
-              </label>
+        {rewriteError && (
+          <div className={styles.errBox} role="alert">
+            {rewriteError}
+          </div>
+        )}
 
-              <label className={styles.sliderItem}>
-                <span className={styles.sliderHead}>
-                  <span>Slide bias</span>
-                  <span className="num">{slideBias.toFixed(2)}</span>
-                </span>
-                <input
-                  type="range"
-                  className={styles.rangeInput}
-                  min={-4.0}
-                  max={1.5}
-                  step={0.1}
-                  value={slideBias}
-                  onChange={(e) => {
-                    setSlideBias(Number(e.target.value));
-                    setActivePresetLabel(null);
-                  }}
-                />
-              </label>
-
-              <label className={styles.sliderItem}>
-                <span className={styles.sliderHead}>
-                  <span>Touch bias</span>
-                  <span className="num">{touchBias.toFixed(2)}</span>
-                </span>
-                <input
-                  type="range"
-                  className={styles.rangeInput}
-                  min={-2.5}
-                  max={1.8}
-                  step={0.1}
-                  value={touchBias}
-                  onChange={(e) => {
-                    setTouchBias(Number(e.target.value));
-                    setActivePresetLabel(null);
-                  }}
-                />
-              </label>
-
-              <label className={styles.sliderItem}>
-                <span className={styles.sliderHead}>
-                  <span>Region level delta</span>
-                  <span className="num">{levelDelta >= 0 ? `+${levelDelta.toFixed(1)}` : levelDelta.toFixed(1)}</span>
-                </span>
-                <input
-                  type="range"
-                  className={styles.rangeInput}
-                  min={-2.0}
-                  max={2.0}
-                  step={0.1}
-                  value={levelDelta}
-                  onChange={(e) => {
-                    setLevelDelta(Number(e.target.value));
-                    setActivePresetLabel(null);
-                  }}
-                />
-              </label>
-
-              <label className={styles.sliderItem}>
-                <span className={styles.sliderHead}>
-                  <span>Temperature</span>
-                  <span className="num">{temperature.toFixed(2)}</span>
-                </span>
-                <input
-                  type="range"
-                  className={styles.rangeInput}
-                  min={0.82}
-                  max={1.2}
-                  step={0.02}
-                  value={temperature}
-                  onChange={(e) => setTemperature(Number(e.target.value))}
-                />
-              </label>
+        {rewriteResult && (
+          <div className={styles.resultsWrap}>
+            <div className={styles.resultsMeta}>
+              <span className="num">
+                Original Bars {rewriteResult.bar_start + 1}–{rewriteResult.bar_end}: {rewriteResult.original.taps} tap ·{" "}
+                {rewriteResult.original.slides} slide · {rewriteResult.original.notes} total
+              </span>
+              <span className="num">
+                Lv {rewriteResult.base_level.toFixed(1)} → {rewriteResult.effective_level.toFixed(1)} ·{" "}
+                {rewriteResult.elapsed_sec}s
+              </span>
             </div>
-          )}
 
-          <button
-            type="button"
-            className={`${ui.pill} ${ui.pillLight} ${styles.proposeBtn}`}
-            onClick={runRewrite}
-            disabled={rewriting || !workingMaidata}
-            aria-busy={rewriting || undefined}
-          >
-            {rewriting ? "Generating proposals & auditing stitch…" : "Generate 3 proposals"}
-          </button>
-
-          {rewriteError && (
-            <div className={styles.errBox} role="alert">
-              {rewriteError}
-            </div>
-          )}
-
-          {rewriteResult && (
-            <>
-              <div className={styles.resultsMeta}>
-                <span className="num">
-                  Original: {rewriteResult.original.taps} tap · {rewriteResult.original.slides} slide ·{" "}
-                  {rewriteResult.original.notes} total
-                </span>
-                <span className="num">
-                  Lv {rewriteResult.base_level.toFixed(1)} → {rewriteResult.effective_level.toFixed(1)} ·{" "}
-                  {rewriteResult.elapsed_sec}s
-                </span>
-              </div>
-
-              {rewriteResult.interpreted.interpreted_tags.length > 0 && (
-                <div className={styles.tagRow}>
-                  {rewriteResult.interpreted.interpreted_tags.map((tag) => (
-                    <span key={tag} className={styles.interpTag}>
-                      {TAG_LABELS[tag] ?? tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <div className={styles.proposalList}>
-                {rewriteResult.proposals.map((prop) => {
-                  const isPreviewing = previewProposalId === prop.id;
-                  const hasWarn =
-                    prop.stitch_audit.infeasible > 0 ||
-                    prop.stitch_audit.overload > 0 ||
-                    prop.stitch_audit.strict_defects > 0;
-                  return (
-                    <div key={prop.id} className={styles.proposalCard} data-preview={isPreviewing}>
-                      <div className={styles.proposalHead}>
-                        <span className={styles.proposalTitle}>
-                          #{prop.rank} · {prop.label}
-                        </span>
-                        <span className={styles.auditBadge} data-warn={hasWarn}>
-                          {hasWarn
-                            ? `${prop.stitch_audit.infeasible} infeasible · ${prop.stitch_audit.overload} overload · ${prop.stitch_audit.strict_defects} defect`
-                            : `0 infeasible · awk ${prop.stitch_audit.awkward_mean.toFixed(2)}`}
-                        </span>
-                      </div>
-
-                      <div className={styles.metricRow}>
-                        <span>
-                          Tap {prop.region_metrics.taps}
-                          {prop.delta.taps !== 0 && (
-                            <span className={styles.deltaMuted}>({fmtDelta(prop.delta.taps)})</span>
-                          )}
-                        </span>
-                        <span>
-                          Slide {prop.region_metrics.slides}
-                          {prop.delta.slides !== 0 && (
-                            <span className={styles.deltaMuted}>({fmtDelta(prop.delta.slides)})</span>
-                          )}
-                        </span>
-                        <span>
-                          Total {prop.region_metrics.notes}
-                          {prop.delta.notes !== 0 && (
-                            <span className={styles.deltaMuted}>({fmtDelta(prop.delta.notes)})</span>
-                          )}
-                        </span>
-                        {prop.region_metrics.touches > 0 && <span>Touch {prop.region_metrics.touches}</span>}
-                      </div>
-
-                      <div className={styles.proposalActions}>
-                        <button
-                          type="button"
-                          className={styles.toolBtn}
-                          data-active={isPreviewing}
-                          onClick={() => previewProposal(prop)}
-                        >
-                          <PlayIcon size={12} /> {isPreviewing ? "Replay" : "Preview"}
-                        </button>
-                        <button
-                          type="button"
-                          className={`${ui.pill} ${ui.pillLight} ${ui.pillSm}`}
-                          onClick={() => applyProposal(prop)}
-                        >
-                          <CheckIcon size={13} /> Apply
-                        </button>
-                      </div>
+            <div className={styles.proposalGrid}>
+              {rewriteResult.proposals.map((prop) => {
+                const isPreviewing = previewProposalId === prop.id;
+                const hasWarn =
+                  prop.stitch_audit.infeasible > 0 ||
+                  prop.stitch_audit.overload > 0 ||
+                  prop.stitch_audit.strict_defects > 0;
+                return (
+                  <div key={prop.id} className={styles.proposalCard} data-preview={isPreviewing}>
+                    <div className={styles.proposalHead}>
+                      <span className={styles.proposalTitle}>
+                        #{prop.rank} · {prop.label}
+                      </span>
+                      <span className={styles.auditBadge} data-warn={hasWarn}>
+                        {hasWarn
+                          ? `${prop.stitch_audit.infeasible} inf · ${prop.stitch_audit.overload} ovl`
+                          : `0 inf · awk ${prop.stitch_audit.awkward_mean.toFixed(2)}`}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </section>
-      </div>
+
+                    <div className={styles.metricRow}>
+                      <span>
+                        Tap {prop.region_metrics.taps}
+                        {prop.delta.taps !== 0 && (
+                          <span className={styles.deltaMuted}>({fmtDelta(prop.delta.taps)})</span>
+                        )}
+                      </span>
+                      <span>
+                        Slide {prop.region_metrics.slides}
+                        {prop.delta.slides !== 0 && (
+                          <span className={styles.deltaMuted}>({fmtDelta(prop.delta.slides)})</span>
+                        )}
+                      </span>
+                      <span>
+                        Total {prop.region_metrics.notes}
+                        {prop.delta.notes !== 0 && (
+                          <span className={styles.deltaMuted}>({fmtDelta(prop.delta.notes)})</span>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className={styles.proposalActions}>
+                      <button
+                        type="button"
+                        className={styles.toolBtn}
+                        data-active={isPreviewing}
+                        onClick={() => previewProposal(prop)}
+                      >
+                        <PlayIcon size={12} /> {isPreviewing ? "Replay" : "Preview"}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${ui.pill} ${ui.pillLight} ${ui.pillSm}`}
+                        onClick={() => applyProposal(prop)}
+                      >
+                        <CheckIcon size={13} /> Apply
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -74,10 +74,56 @@
       let suppressScrubReport = false;
       let suppressEditorChange = false;
       let editorChangeTimer = null;
+      let boundEditor = null;
+      let lastReportedDiff = null;
 
       const firstSec = () => Number(km.player?.data?.first) || 0;
       const toAudioSec = (chartSec) => Math.max(0, (Number(chartSec) || 0) + firstSec());
       const toChartSec = (audioSec) => (Number(audioSec) || 0) - firstSec();
+
+      const reportSelection = () => {
+        const ed = km.editor;
+        const notes = km.player?.compiled?.notes;
+        if (!ed || !notes || !ed.selection || ed.selection.size === 0) {
+          post({ type: 'mpr-selection-changed', count: 0, startSec: null, endSec: null });
+          return;
+        }
+        let minT = Infinity;
+        let maxT = -Infinity;
+        let count = 0;
+        for (const n of notes) {
+          const id = `${n.groupId}:${n.index}`;
+          if (ed.selection.has(id)) {
+            count++;
+            if (n.time < minT) minT = n.time;
+            const endT = n.time + (typeof n.dur === 'number' && Number.isFinite(n.dur) ? n.dur : 0);
+            if (endT > maxT) maxT = endT;
+          }
+        }
+        if (count > 0 && Number.isFinite(minT)) {
+          post({
+            type: 'mpr-selection-changed',
+            count,
+            startSec: toAudioSec(minT),
+            endSec: toAudioSec(maxT),
+          });
+        } else {
+          post({ type: 'mpr-selection-changed', count: 0, startSec: null, endSec: null });
+        }
+      };
+
+      const ensureEditorBound = () => {
+        if (mode !== 'editor') return;
+        const ed = km.editor;
+        if (ed && ed !== boundEditor) {
+          if (boundEditor) {
+            boundEditor.removeEventListener('select', reportSelection);
+          }
+          boundEditor = ed;
+          boundEditor.addEventListener('select', reportSelection);
+          reportSelection();
+        }
+      };
 
       const reportPlayback = (scrubbed = false) => {
         if (!hasChart) return;
@@ -101,9 +147,14 @@
       km.player.addEventListener('pause', () => reportPlayback(false));
       km.player.addEventListener('ended', () => reportPlayback(false));
 
-      // Live editor chart changes -> sync snippet back to RLHF Arena
+      // Live editor chart changes & difficulty switches -> sync back to parent
       km.player.addEventListener('change', (ev) => {
         const what = ev?.detail?.what;
+        ensureEditorBound();
+        if (hasChart && km.difficulty !== lastReportedDiff) {
+          lastReportedDiff = km.difficulty;
+          post({ type: 'mpr-difficulty-changed', difficulty: km.difficulty });
+        }
         if (mode === 'editor' && what === 'chart' && !suppressEditorChange && hasChart) {
           if (editorChangeTimer) window.clearTimeout(editorChangeTimer);
           editorChangeTimer = window.setTimeout(() => {
@@ -129,6 +180,7 @@
 
       const playbackTimer = window.setInterval(() => {
         if (!hasChart) return;
+        ensureEditorBound();
         reportPlayback(false);
       }, 80);
 
@@ -155,6 +207,7 @@
             difficulty: Number(msg.preferredDifficulty) || undefined,
           });
           hasChart = true;
+          lastReportedDiff = km.difficulty;
           if (typeof msg.seekToSec === 'number' && Number.isFinite(msg.seekToSec)) {
             km.currentTime = toChartSec(msg.seekToSec);
           }
@@ -162,6 +215,7 @@
           suppressScrubReport = false;
           suppressEditorChange = false;
         }
+        window.setTimeout(ensureEditorBound, 50);
 
         if (msg.autoplay) {
           void km.play().catch(() => {});
